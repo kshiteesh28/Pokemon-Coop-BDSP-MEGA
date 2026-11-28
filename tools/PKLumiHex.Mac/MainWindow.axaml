@@ -141,11 +141,11 @@
                   <Grid ColumnDefinitions="*,*">
                     <StackPanel Grid.Column="0" Margin="0,0,6,0">
                       <TextBlock Classes="fieldLabel" Text="Nature" />
-                      <ComboBox Name="NatureCombo" HorizontalAlignment="Stretch" SelectionChanged="OnStatsInputChanged" />
+                      <ComboBox Name="NatureCombo" HorizontalAlignment="Stretch" SelectionChanged="OnStatsNatureChanged" />
                     </StackPanel>
                     <StackPanel Grid.Column="1">
                       <TextBlock Classes="fieldLabel" Text="Stat Nature (Mint)" />
-                      <ComboBox Name="StatNatureCombo" HorizontalAlignment="Stretch" SelectionChanged="OnStatsInputChanged" />
+                      <ComboBox Name="StatNatureCombo" HorizontalAlignment="Stretch" SelectionChanged="OnStatsNatureChanged" />
                     </StackPanel>
                   </Grid>
 
@@ -249,49 +249,49 @@
                     <!-- HP -->
                     <TextBlock Grid.Row="1" Grid.Column="0" Text="HP" VerticalAlignment="Center" FontWeight="SemiBold" />
                     <TextBlock Grid.Row="1" Grid.Column="1" Name="BaseHpText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#94A3B8" />
-                    <NumericUpDown Grid.Row="1" Grid.Column="2" Name="IvHpSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="2" Name="IvHpSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <CheckBox Grid.Row="1" Grid.Column="3" Name="HtHpCheck" HorizontalAlignment="Center" IsCheckedChanged="OnStatsCheckChanged" />
-                    <NumericUpDown Grid.Row="1" Grid.Column="4" Name="EvHpSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="4" Name="EvHpSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <TextBlock Grid.Row="1" Grid.Column="5" Name="FinalHpText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold" Foreground="#60A5FA" />
 
                     <!-- Atk -->
                     <TextBlock Grid.Row="2" Grid.Column="0" Text="Atk" VerticalAlignment="Center" FontWeight="SemiBold" />
                     <TextBlock Grid.Row="2" Grid.Column="1" Name="BaseAtkText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#94A3B8" />
-                    <NumericUpDown Grid.Row="2" Grid.Column="2" Name="IvAtkSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="2" Name="IvAtkSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <CheckBox Grid.Row="2" Grid.Column="3" Name="HtAtkCheck" HorizontalAlignment="Center" IsCheckedChanged="OnStatsCheckChanged" />
-                    <NumericUpDown Grid.Row="2" Grid.Column="4" Name="EvAtkSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="4" Name="EvAtkSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <TextBlock Grid.Row="2" Grid.Column="5" Name="FinalAtkText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold" Foreground="#60A5FA" />
 
                     <!-- Def -->
                     <TextBlock Grid.Row="3" Grid.Column="0" Text="Def" VerticalAlignment="Center" FontWeight="SemiBold" />
                     <TextBlock Grid.Row="3" Grid.Column="1" Name="BaseDefText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#94A3B8" />
-                    <NumericUpDown Grid.Row="3" Grid.Column="2" Name="IvDefSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="3" Grid.Column="2" Name="IvDefSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <CheckBox Grid.Row="3" Grid.Column="3" Name="HtDefCheck" HorizontalAlignment="Center" IsCheckedChanged="OnStatsCheckChanged" />
-                    <NumericUpDown Grid.Row="3" Grid.Column="4" Name="EvDefSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="3" Grid.Column="4" Name="EvDefSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <TextBlock Grid.Row="3" Grid.Column="5" Name="FinalDefText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold" Foreground="#60A5FA" />
 
                     <!-- SpA -->
                     <TextBlock Grid.Row="4" Grid.Column="0" Text="SpA" VerticalAlignment="Center" FontWeight="SemiBold" />
                     <TextBlock Grid.Row="4" Grid.Column="1" Name="BaseSpaText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#94A3B8" />
-                    <NumericUpDown Grid.Row="4" Grid.Column="2" Name="IvSpaSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="4" Grid.Column="2" Name="IvSpaSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <CheckBox Grid.Row="4" Grid.Column="3" Name="HtSpaCheck" HorizontalAlignment="Center" IsCheckedChanged="OnStatsCheckChanged" />
-                    <NumericUpDown Grid.Row="4" Grid.Column="4" Name="EvSpaSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="4" Grid.Column="4" Name="EvSpaSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <TextBlock Grid.Row="4" Grid.Column="5" Name="FinalSpaText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold" Foreground="#60A5FA" />
 
                     <!-- SpD -->
                     <TextBlock Grid.Row="5" Grid.Column="0" Text="SpD" VerticalAlignment="Center" FontWeight="SemiBold" />
                     <TextBlock Grid.Row="5" Grid.Column="1" Name="BaseSpdText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#94A3B8" />
-                    <NumericUpDown Grid.Row="5" Grid.Column="2" Name="IvSpdSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="5" Grid.Column="2" Name="IvSpdSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <CheckBox Grid.Row="5" Grid.Column="3" Name="HtSpdCheck" HorizontalAlignment="Center" IsCheckedChanged="OnStatsCheckChanged" />
-                    <NumericUpDown Grid.Row="5" Grid.Column="4" Name="EvSpdSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="5" Grid.Column="4" Name="EvSpdSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <TextBlock Grid.Row="5" Grid.Column="5" Name="FinalSpdText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold" Foreground="#60A5FA" />
 
                     <!-- Spe -->
                     <TextBlock Grid.Row="6" Grid.Column="0" Text="Spe" VerticalAlignment="Center" FontWeight="SemiBold" />
                     <TextBlock Grid.Row="6" Grid.Column="1" Name="BaseSpeText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="#94A3B8" />
-                    <NumericUpDown Grid.Row="6" Grid.Column="2" Name="IvSpeSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="6" Grid.Column="2" Name="IvSpeSpinner" Minimum="0" Maximum="31" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <CheckBox Grid.Row="6" Grid.Column="3" Name="HtSpeCheck" HorizontalAlignment="Center" IsCheckedChanged="OnStatsCheckChanged" />
-                    <NumericUpDown Grid.Row="6" Grid.Column="4" Name="EvSpeSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsInputChanged" />
+                    <NumericUpDown Grid.Row="6" Grid.Column="4" Name="EvSpeSpinner" Minimum="0" Maximum="252" FormatString="0" Margin="2" ValueChanged="OnStatsNumericChanged" />
                     <TextBlock Grid.Row="6" Grid.Column="5" Name="FinalSpeText" Text="0" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold" Foreground="#60A5FA" />
                   </Grid>
 

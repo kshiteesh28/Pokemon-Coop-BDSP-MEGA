@@ -447,7 +447,6 @@ public partial class MainWindow : Window
             var mon = i < party.Count ? party[i] : _sav.BlankPKM;
             _sav.SetPartySlotAtIndex(mon, i, PKMImportSetting.Skip, PKMImportSetting.Skip);
         }
-        _sav.PartyCount = party.Count;
     }
 
     // ==================== BOX NAVIGATION ====================
@@ -1038,6 +1037,16 @@ public partial class MainWindow : Window
         RefreshEditorPreviewAndStats();
     }
 
+    private void OnStatsNumericChanged(object? sender, NumericUpDownValueChangedEventArgs e)
+    {
+        OnStatsInputChanged(sender, e);
+    }
+
+    private void OnStatsNatureChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        OnStatsInputChanged(sender, e);
+    }
+
     private void OnStatsInputChanged(object? sender, EventArgs e)
     {
         if (_suppressUiEvents || _editorPkm is null)
@@ -1572,6 +1581,19 @@ public partial class MainWindow : Window
         TrainerStatusText.Text = "Trainer info applied! Click Save (+ .bak) to write.";
     }
 
+    private void RegisterInDex(PKM pk)
+    {
+        if (_sav is SAV8BSLuminescent lumi)
+            lumi.Zukan.SetDex(pk);
+        else if (_sav is SAV8BS bs)
+            bs.Zukan.SetDex(pk);
+        else if (_sav is not null)
+        {
+            _sav.SetSeen(pk.Species, true);
+            _sav.SetCaught(pk.Species, true);
+        }
+    }
+
     private void OnRegisterOwnedPokedexClick(object? sender, RoutedEventArgs e)
     {
         if (_sav is null)
@@ -1580,14 +1602,14 @@ public partial class MainWindow : Window
         for (int i = 0; i < 6; i++)
         {
             var pk = _sav.GetPartySlotAtIndex(i);
-            if (pk.Species > 0) { _sav.SetDex(pk); count++; }
+            if (pk.Species > 0) { RegisterInDex(pk); count++; }
         }
         for (int b = 0; b < _sav.BoxCount; b++)
         {
             for (int s = 0; s < _sav.BoxSlotCount; s++)
             {
                 var pk = _sav.GetBoxSlotAtIndex(b, s);
-                if (pk.Species > 0) { _sav.SetDex(pk); count++; }
+                if (pk.Species > 0) { RegisterInDex(pk); count++; }
             }
         }
         SavToolsStatusText.Text = $"Registered {count} owned Pokémon in Pokédex.";
@@ -1602,7 +1624,7 @@ public partial class MainWindow : Window
         {
             var dummy = _sav.BlankPKM;
             dummy.Species = sp;
-            _sav.SetDex(dummy);
+            RegisterInDex(dummy);
         }
         SavToolsStatusText.Text = $"Registered National Dex species 1–{max} in Pokédex.";
     }
