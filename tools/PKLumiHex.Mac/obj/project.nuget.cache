@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "dgSpecHash": "B5DyeLcH+zc=",
+  "success": false,
+  "projectFilePath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+  "expectedPackageFiles": [],
+  "logs": [
+    {
+      "code": "NU1301",
+      "level": "Error",
+      "message": "Unable to load the service index for source https://api.nuget.org/v3/index.json.\n  The SSL connection could not be established, see inner exception.\n  Authentication failed, see inner exception.\n  bad certificate format",
+      "projectPath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+      "filePath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+      "targetGraphs": []
+    },
+    {
+      "code": "NU1301",
+      "level": "Error",
+      "message": "Unable to load the service index for source https://api.nuget.org/v3/index.json.\n  The SSL connection could not be established, see inner exception.\n  Authentication failed, see inner exception.\n  bad certificate format",
+      "projectPath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+      "filePath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+      "targetGraphs": []
+    },
+    {
+      "code": "NU1301",
+      "level": "Error",
+      "message": "Unable to load the service index for source https://api.nuget.org/v3/index.json.\n  The SSL connection could not be established, see inner exception.\n  Authentication failed, see inner exception.\n  bad certificate format",
+      "projectPath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+      "filePath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+      "targetGraphs": []
+    },
+    {
+      "code": "NU1900",
+      "level": "Warning",
+      "message": "Error occurred while getting package vulnerability data: Unable to load the service index for source https://api.nuget.org/v3/index.json.",
+      "projectPath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+      "warningLevel": 1,
+      "filePath": "/Users/kshiteesh/Developer/Pokemon-mod-coop/Pokemon-Coop-version/tools/PKLumiHex.Mac/PKLumiHex.Mac.csproj",
+      "targetGraphs": []
+    }
+  ]
+}
