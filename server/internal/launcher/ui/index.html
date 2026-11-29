@@ -514,7 +514,7 @@ function renderBattles(join) {
       h("button", { class: "btn ghost", style: "margin-left:auto", onclick: () => act("/api/battle", { action: "leave" }) }, "Leave")));
   } else {
     parts.push(h("div", { class: "banner ok" }, "Each of you: go battle " + battleName(lobby.kind, lobby.target).replace(/^.*· /, "") +
-      " in your own game. With the co-op module installed, your game reports the result by itself when you're back in the overworld. The team wins if everyone wins."));
+      " in your own game. With the co-op module installed, it becomes a 2-vs-2 tag battle: a teammate's real team fights beside yours (the game's AI picks their moves). Your game reports the result by itself when you're back in the overworld. The team wins if everyone wins."));
     parts.push(h("div", { class: "sub", style: "margin-top:8px" }, lobby.you_are_host ? "No co-op module? Report it by hand:" : ""));
     parts.push(h("div", { class: "row wrap", style: "margin-top:10px" },
       lobby.you_are_host ? [
