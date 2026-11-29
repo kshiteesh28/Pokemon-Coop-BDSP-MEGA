@@ -106,6 +106,22 @@ bool LoadSettings(Settings& out) {
             out.tagBattles = !(!strcmp(val, "off") || !strcmp(val, "no") || !strcmp(val, "0") || !strcmp(val, "false"));
         } else if (!strcmp(key, "partner_trainer")) {
             out.partnerTrainer = atoi(val);
+        } else if (!strcmp(key, "duo_ask")) {
+            // all | off | comma-separated trainer IDs (only ask for these)
+            if (!strcmp(val, "off") || !strcmp(val, "no") || !strcmp(val, "0")) {
+                out.duoAsk = 0;
+            } else if (!strcmp(val, "all") || !val[0]) {
+                out.duoAsk = 1;
+            } else {
+                out.duoAsk = 2;
+                out.duoTrainerCount = 0;
+                for (char* p = val; *p && out.duoTrainerCount < 32;) {
+                    int id = atoi(p);
+                    if (id > 0) out.duoTrainers[out.duoTrainerCount++] = id;
+                    while (*p && *p != ',') p++;
+                    if (*p == ',') p++;
+                }
+            }
         }
     }
     out.loaded = out.host[0] && out.name[0];
