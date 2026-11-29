@@ -41,6 +41,8 @@ extern "C" void exl_main(void*, void*) {
     exl::hook::Initialize();
     installIfPresent<SocketInitWithConfig>("_ZN2nn6socket10InitializeERKNS0_6ConfigE");
     installIfPresent<SocketInitWithPool>("_ZN2nn6socket10InitializeEPvmmi");
+    // The chat overlay has to catch the graphics setup, which happens early in nnMain.
+    coop::InstallOverlayHooks();
 }
 
 extern "C" NORETURN void exl_exception_entry() {
