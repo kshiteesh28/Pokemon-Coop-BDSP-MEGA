@@ -567,3 +567,22 @@ func TestPartySharedWithTeammatesGame(t *testing.T) {
 		t.Fatalf("stranger code %d", code)
 	}
 }
+
+func TestRoomLimitCountsPlayersNotConnections(t *testing.T) {
+	addr := startServer(t, Config{})
+	for _, n := range []string{"A", "B", "C", "D"} {
+		joinID(t, addr, "FULL", n, 0) // app
+		joinID(t, addr, "FULL", n, 0) // game
+	}
+	for _, n := range []string{"E", "A"} { // a 5th player, or a 3rd connection for A
+		c, err := mockclient.Dial(addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		ack, err := c.Hello(protocol.HelloReq{RoomCode: "FULL", Appearance: protocol.Appearance{Name: n}, InitialZone: 1}, wait)
+		if err != nil || ack.Status != protocol.StatusRoomFull {
+			t.Fatalf("%s: %v %+v", n, err, ack)
+		}
+	}
+}

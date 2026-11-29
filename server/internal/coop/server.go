@@ -468,7 +468,17 @@ func (s *Server) onHello(c *client, p []byte) {
 		s.rooms[code] = r
 		s.logf("room %s opened", code)
 	}
-	if len(r.players) >= s.cfg.MaxPlayersPerRoom {
+	// The limit counts players, not connections: each player may be connected
+	// twice at once (the app and the game).
+	key := identityKey(m.Name, m.TrainerID, m.SecretID)
+	people, mine := map[string]bool{}, 0
+	for _, p := range r.players {
+		people[p.key] = true
+		if p.key == key {
+			mine++
+		}
+	}
+	if (!people[key] && len(people) >= s.cfg.MaxPlayersPerRoom) || mine >= 2 {
 		fail(protocol.StatusRoomFull, "room "+code+" full")
 		return
 	}
