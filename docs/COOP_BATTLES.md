@@ -12,7 +12,8 @@ Status: **server and app are done; the in-game part is planned here but not buil
 | Game: legendary someone else owns → battle without Poké Balls; unclaimed ones released after a failed catch | ✅ written (`src/coop/bridge.cpp` + Mega's `SetupBattleWild`), untested in game |
 | Game: **team challenges**: each teammate fights the leader in their own game; the game reports the result automatically; the team wins if everyone wins | ✅ written (`src/coop/battle.cpp` + Mega's `SetupBattleTrainer`), untested in game |
 | Game: `[probe]` log line for every trainer battle (rule, trainer IDs, partner ID) | ✅ written; collects the data step 1 needs |
-| Game: real 2-vs-2 battles synced between players | ⏳ steps 1–2 below. Needs a partner trainer ID and a determinism check |
+| Game: **tag battles (stage 1)**: your teammate's real team fights beside you in a 2-vs-2 multi battle, with the game's AI picking their moves | ✅ written (`src/coop/team.cpp`), untested in game |
+| Game: fully live 2-vs-2 (each player picks their own moves, synced every turn) | ⏳ stage 2, after stage 1 works in game |
 
 How a team challenge works today:
 1. The team opens a lobby in the app and the host presses Start.
@@ -61,3 +62,21 @@ Two exlaunch trampolines on the same address collide, as `src/mega/main.cpp` not
 1. Use one real game plus a bot from `coop-sim` that answers lobby messages, to check that the game sends `BATTLE_ACTION` every turn. Watch it with `coop-server -v`.
 2. Two real games against the same gym leader: compare HP after every turn. Any difference means the games are out of sync.
 3. Unplug one player mid-battle: the other should carry on with the AI controlling the partner.
+
+## Tag battles (stage 1)
+
+1. When your team challenge starts, your game sends your party to the server (`PARTY_SHARE`, 0x3E). The data is the game's own Pokémon bytes, copied as-is. The server passes it to your teammates' games (`PARTY_DATA`, 0x3F), including games that connect later.
+2. When a teammate's team has arrived and you start a trainer battle, the Mega module's `SetupBattleTrainer` hook asks the co-op client first (`coop_tag_battle_override`):
+   - The rule becomes Double.
+   - A trainer who was alone is doubled, so it's 2 vs 2.
+   - A partner is added: by default it uses the opponent's trainer data, so it looks like that trainer. Set `partner_trainer = N` in `pokemon-coop.ini` to use another trainer's look.
+3. Right after setup, `team.cpp` replaces the partner's party (battle client 2) with your teammate's Pokémon. The Mega module skips handing Mega Stones to that client.
+4. Story tag battles (which already have a partner) are left alone. Set `tag_battles = off` to turn this off.
+5. With 3–4 players, the first teammate's team is used, since a multi battle has room for one partner.
+
+**What the first test checks**, in `pokemon-coop-log.txt`:
+- `Shared your team (N Pokémon …)` on both games.
+- `Got player #X's team`.
+- `Tag battle: you + teammate vs …`.
+- `Tag battle: N of player #X's Pokémon are fighting beside you`.
+- If it says "unexpected size" or "didn't make a partner slot", send the log.
