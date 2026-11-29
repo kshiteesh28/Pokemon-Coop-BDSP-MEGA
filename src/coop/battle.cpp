@@ -36,7 +36,10 @@ struct Challenge {
     uint32_t fieldFrames = 0;
 };
 Challenge gChallenge;
+uint16_t gLastReported = 0;
 }  // namespace
+
+uint16_t LastReportedLobby() { return gLastReported; }
 
 void OnTrainerBattleBegin(void* setupParam, int32_t enemyID0, int32_t enemyID1, int32_t partnerID, int32_t rule) {
     Log("[probe] trainer battle: rule %d, enemies %d / %d, partner %d", rule, enemyID0, enemyID1, partnerID);
@@ -64,6 +67,8 @@ void BattleTick() {
     bool won = result == kResultWin;
     Log("[probe] battle result code %d -> %s", result, won ? "won" : "lost");
     SendBattleReport(gChallenge.lobby, won, gChallenge.trainer);
+    gLastReported = gChallenge.lobby;
+    ChatPush("", won ? "You won your side of the duo battle!" : "You lost your side of the duo battle.");
     gChallenge = Challenge{};
 }
 
