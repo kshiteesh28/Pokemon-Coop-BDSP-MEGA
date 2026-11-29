@@ -42,6 +42,11 @@ LegendOwner gLegends[40];
 volatile uint16_t gLobbyId = 0;
 volatile uint8_t gLobbyKind = 0, gLobbyState = 0;
 volatile uint16_t gLobbyTarget = 0;
+
+// The first teammate's shared team for your lobby (guarded by gRemoteMutex).
+uint8_t gTeam[3072];
+size_t gTeamLen = 0;
+uint16_t gTeamLobby = 0, gTeamFrom = 0;
 int gBadges = 0;  // gyms/E4/Champion recorded by the server for you
 
 // Latest LEGEND_RESERVE_ACK per species, so the battle guard can wait for it.
@@ -122,6 +127,9 @@ void disconnect(const char* why) {
     nn::os::UnlockMutex(&gRemoteMutex);
     gLobbyId = 0;
     gLobbyState = 0;
+    nn::os::LockMutex(&gRemoteMutex);
+    gTeamLen = 0;
+    nn::os::UnlockMutex(&gRemoteMutex);
     ResetLegendReports();
     if (was) Log("Disconnected: %s", why);
     setError("%s", why);
@@ -354,7 +362,27 @@ void handlePacket(uint8_t type, const uint8_t* p, size_t n) {
                 gLobbyId = 0;
                 gLobbyState = 0;
             }
+            nn::os::LockMutex(&gRemoteMutex);
+            if (gTeamLobby == id) gTeamLen = 0;
+            nn::os::UnlockMutex(&gRemoteMutex);
             Log(outcome == 0 ? "Team challenge WON! Badges recorded for the team" : "Team challenge lost. Try again!");
+            break;
+        }
+        case PartyData: {
+            uint16_t lobby = r.get<uint16_t>();
+            uint16_t from = r.get<uint16_t>();
+            if (!r.ok || r.off >= r.n) break;
+            size_t len = r.n - r.off;
+            if (len > sizeof(gTeam)) break;
+            nn::os::LockMutex(&gRemoteMutex);
+            // Keep the first teammate's team (multi battles have room for one partner).
+            bool take = gTeamLen == 0 || gTeamLobby != lobby || gTeamFrom == from;
+            if (take) {
+                memcpy(gTeam, r.p + r.off, len);
+                gTeamLen = len, gTeamLobby = lobby, gTeamFrom = from;
+            }
+            nn::os::UnlockMutex(&gRemoteMutex);
+            if (take) Log("Got player #%d's team (%d Pokémon) for tag battles", from, r.p[r.off]);
             break;
         }
         case Progress: {
@@ -513,6 +541,34 @@ bool GetStartedLobby(uint16_t& lobby, uint8_t& kind, uint16_t& target) {
     if (!gConnected || gLobbyId == 0 || gLobbyState != 1) return false;
     lobby = gLobbyId, kind = gLobbyKind, target = gLobbyTarget;
     return true;
+}
+
+const Settings& GetSettings() { return gSettings; }
+
+void SendPartyShare(uint16_t lobby, const uint8_t* data, size_t len) {
+    Writer w;
+    w.put<uint16_t>(lobby);
+    if (!w.bytes(data, len)) {
+        Log("Your team is too big to share (%d bytes)", static_cast<int>(len));
+        return;
+    }
+    sendPacket(w, PartyShare);
+}
+
+bool HasTeammateParty(uint16_t lobby) {
+    nn::os::LockMutex(&gRemoteMutex);
+    bool has = gTeamLen > 0 && gTeamLobby == lobby;
+    nn::os::UnlockMutex(&gRemoteMutex);
+    return has;
+}
+
+size_t CopyTeammateParty(uint8_t* out, size_t cap, uint16_t& fromPlayer) {
+    nn::os::LockMutex(&gRemoteMutex);
+    size_t n = gTeamLen <= cap ? gTeamLen : 0;
+    if (n) memcpy(out, gTeam, n);
+    fromPlayer = gTeamFrom;
+    nn::os::UnlockMutex(&gRemoteMutex);
+    return n;
 }
 
 void SendBattleReport(uint16_t lobby, bool won, int32_t trainerID) {

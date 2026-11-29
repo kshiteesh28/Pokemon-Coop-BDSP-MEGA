@@ -24,11 +24,15 @@ struct Settings {
     char room[17] = {};
     char name[25] = {};
     char password[17] = {};
+    bool tagBattles = true;      // tag_battles = on/off: teammates' teams join your trainer battles
+    int32_t partnerTrainer = 0;  // partner_trainer = N: trainer ID whose look the partner uses (0 = the opponent's)
     bool loaded = false;
 };
 
 // Reads sd:/config/pokemon-coop.ini (written by the app's PLAY button).
 bool LoadSettings(Settings& out);
+// The settings the network thread loaded.
+const Settings& GetSettings();
 
 // "sd:" if the main Luminescent module already mounted the SD card, otherwise
 // our own "coopsd:" mount. Builds paths like "sd:/config/x".
@@ -100,6 +104,17 @@ void BattleTick();
 bool GetStartedLobby(uint16_t& lobby, uint8_t& kind, uint16_t& target);
 // Tells the server how your side of the team challenge went.
 void SendBattleReport(uint16_t lobby, bool won, int32_t trainerID);
+
+// Tag battles with a teammate's real team (team.cpp + net.cpp).
+void TeamTick();  // shares your party once your challenge starts
+// Before the game sets up a trainer battle: turns it into a 2-vs-2 tag battle
+// if a teammate's team is here. Returns true if it changed anything.
+bool TagBattleOverride(int32_t enemyID0, int32_t* rule, int32_t* enemyID1, int32_t* partnerID);
+// Right after setup: puts the teammate's Pokémon into the partner slot.
+bool TagBattleAfterSetup(void* setupParam);
+void SendPartyShare(uint16_t lobby, const uint8_t* data, size_t len);
+bool HasTeammateParty(uint16_t lobby);
+size_t CopyTeammateParty(uint8_t* out, size_t cap, uint16_t& fromPlayer);
 
 // Starts the network threads once (safe to call more than once).
 void StartNetwork();
