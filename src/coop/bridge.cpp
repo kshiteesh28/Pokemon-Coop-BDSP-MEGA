@@ -36,14 +36,7 @@ COOP_EXPORT int coop_tag_battle_override(int32_t enemyID0, int32_t* rule, int32_
     return coop::TagBattleOverride(enemyID0, rule, enemyID1, partnerID) ? 1 : 0;
 }
 
-// Called by the Mega module every time the battle collects a client's choices
-// for the turn, before anything else looks at them. In a live duo it swaps in
-// your partner's (and, on the joining game, the host's opponent) choices.
-COOP_EXPORT void coop_sync_actions(void* section, void* instructions, uint8_t clientID) {
-    coop::SyncActions(section, instructions, clientID);
-}
-
 // Version so the Mega module can tell which features this subsdk3 has.
 COOP_EXPORT int coop_bridge_version() {
-    return 4;
+    return 5;
 }
