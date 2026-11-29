@@ -80,3 +80,30 @@ Two exlaunch trampolines on the same address collide, as `src/mega/main.cpp` not
 - `Tag battle: you + teammate vs …`.
 - `Tag battle: N of player #X's Pokémon are fighting beside you`.
 - If it says "unexpected size" or "didn't make a partner slot", send the log.
+
+## Everything in the game: chat and Solo / Duo
+
+The co-op module draws its own overlay on top of the game (`src/coop/overlay.cpp`). It uses the same Dear ImGui + NVN renderer as Luminescent's debug menu (`src/common/imgui_backend`).
+
+**Chat (in the game):**
+- Press **T** or **Enter** to type, **Enter** to send, **Esc** to close.
+- New messages show at the bottom left for 12 seconds.
+- Typing needs Ryujinx's keyboard passthrough: *Options → Settings → Input → Enable direct keyboard access (HID) support*.
+- While you type, the game doesn't see your controller, so keys mapped to buttons don't move you.
+
+**Solo / Duo (in the game):** when a trainer battle is about to start and someone else is in your room, the battle script pauses and a box appears. This is the script engine's `RunEvCmd` hook on `_TRAINER_BTL_SET`, in `src/coop/duo.cpp`.
+- **Solo**: the battle runs normally.
+- **Duo**:
+  - Opens a 2-player duo on the server for that trainer.
+  - Posts `[DUO] … come talk to the same trainer to join me` in everyone's in-game chat.
+  - Waits. **B** battles solo instead.
+- A player who walks up to **the same trainer** while a duo is open gets **Join <name>** / **Solo**.
+- Once both have joined and both teams have arrived, both games start the battle as a 2v2 tag battle with the other player's real team beside you (stage 1: the game's AI picks your partner's moves).
+- Settings in `pokemon-coop.ini`:
+  - `duo_ask = all` (default) asks before every trainer battle while someone else is in the room.
+  - `duo_ask = off` never asks.
+  - `duo_ask = 246,247,…` asks only for those trainer IDs. Every battle logs its trainer ID as `[probe] trainer battle: … enemies N`.
+
+**Limits:**
+- A trainer you've already beaten won't battle again, so you can only join a duo against a trainer you haven't beaten.
+- Controller-only players can see chat and answer Solo / Duo, but need a keyboard to type.
