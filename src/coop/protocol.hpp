@@ -27,14 +27,21 @@ enum MsgType : uint8_t {
     LegendReserveAck = 0x21,
     LegendResult = 0x22,
     LegendUpdate = 0x23,
+    BattleCreate = 0x30,
     BattleLobby = 0x31,
+    BattleJoin = 0x33,
+    BattleLeave = 0x34,
+    BattleReady = 0x35,
     BattleStart = 0x36,
     BattleEnd = 0x3A,
+    BattleError = 0x3B,
     Progress = 0x3C,
     BattleReport = 0x3D,
     PartyShare = 0x3E,
     PartyData = 0x3F,
     Chat = 0x40,
+    DuoQuery = 0x41,
+    DuoInfo = 0x42,
 };
 
 enum HelloStatus : uint8_t {
