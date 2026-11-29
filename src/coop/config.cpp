@@ -102,6 +102,10 @@ bool LoadSettings(Settings& out) {
             copyField(out.name, sizeof(out.name), val);
         } else if (!strcmp(key, "password")) {
             copyField(out.password, sizeof(out.password), val);
+        } else if (!strcmp(key, "tag_battles")) {
+            out.tagBattles = !(!strcmp(val, "off") || !strcmp(val, "no") || !strcmp(val, "0") || !strcmp(val, "false"));
+        } else if (!strcmp(key, "partner_trainer")) {
+            out.partnerTrainer = atoi(val);
         }
     }
     out.loaded = out.host[0] && out.name[0];
