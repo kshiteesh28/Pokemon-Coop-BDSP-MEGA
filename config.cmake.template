@@ -65,7 +65,11 @@ add_module(
                 src/common
                 imgui
         SOURCE src/common/exlaunch/
+               src/common/helpers/
+               src/common/imgui_backend/
                src/coop/
+        SOURCE_SHALLOW imgui/
+        EMBED_BINARIES embedded_files/shaders/imgui.bin
 )
 add_module_variant(
         CoopClient
