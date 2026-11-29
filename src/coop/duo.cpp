@@ -90,10 +90,43 @@ int32_t argValue(EvData::Aregment::Object arg) {
     }
 }
 
+// What kind of trainer this is, from the game's own trainer table
+// (TrainerSystem.GetTrainerData -> SheetTrainerData.TypeID, Dpr.Trainer.TrainerType).
+enum class Boss { None, GymLeader, EliteFour, Champion };
+
+Boss bossKind(int32_t trainer) {
+    constexpr uintptr_t kGetTrainerData = 0x2CC1530;  // TrainerSystem.GetTrainerData(TrainerID)
+    constexpr size_t kTypeId = 0x10;                  // SheetTrainerData.TypeID
+    using Fn = void* (*)(int32_t, const void*);
+    void* data = reinterpret_cast<Fn>(exl::util::modules::GetTargetOffset(kGetTrainerData))(trainer, nullptr);
+    if (data == nullptr) return Boss::None;
+    int32_t type = *reinterpret_cast<int32_t*>(static_cast<uint8_t*>(data) + kTypeId);
+    switch (type) {
+        case 65: case 67: case 78: case 79: case 80: case 81: case 82: case 83:  // LEADER1..8
+            return Boss::GymLeader;
+        case 68: case 69: case 70: case 71:  // BIGFOUR1..4
+            return Boss::EliteFour;
+        case 72:  // CHAMPION
+            return Boss::Champion;
+        default:
+            return Boss::None;
+    }
+}
+
+const char* bossName(Boss b) {
+    switch (b) {
+        case Boss::GymLeader: return "the Gym Leader";
+        case Boss::EliteFour: return "the Elite Four";
+        case Boss::Champion: return "the Champion";
+        default: return "this trainer";
+    }
+}
+
 bool shouldAsk(int32_t trainer) {
     const Settings& s = GetSettings();
     if (s.duoAsk == 0 || trainer <= 0 || trainer > 0xFFFF) return false;
     if (s.duoAsk == 1) return true;
+    if (s.duoAsk == 3) return bossKind(trainer) != Boss::None;
     for (int i = 0; i < s.duoTrainerCount; i++)
         if (s.duoTrainers[i] == trainer) return true;
     return false;
@@ -118,14 +151,15 @@ bool step() {
             if (!answered && now - gS.since < kQueryTimeoutMs) return false;
             gS.duo = answered ? a : DuoAnswer{};
             char detail[160];
+            const char* who = bossName(bossKind(gS.trainer));
             if (gS.duo.lobby != 0) {
-                snprintf(detail, sizeof(detail), "%s is waiting for a partner against this trainer!", gS.duo.host);
+                snprintf(detail, sizeof(detail), "%s is waiting for a partner against %s!", gS.duo.host, who);
                 char join[24];
                 snprintf(join, sizeof(join), "Join %.16s", gS.duo.host);
                 setPrompt(1, "Team up?", detail, join, "Solo");
             } else {
-                snprintf(detail, sizeof(detail), "Duo calls your room to join you in a 2v2 battle.");
-                setPrompt(1, "How do you want to battle?", detail, "Solo", "Duo");
+                snprintf(detail, sizeof(detail), "Battle %s alone, or call your room for a 2v2 with a friend beside you.", who);
+                setPrompt(1, "Solo or Duo?", detail, "Solo", "Duo");
             }
             gS.step = Step::Ask;
             return false;
@@ -177,9 +211,14 @@ bool step() {
             SendBattleReady(l.id, true);
             if (gS.step == Step::HostOpening) {
                 char msg[160];
-                snprintf(msg, sizeof(msg),
-                         "[DUO] I'm about to battle trainer #%d and want a partner! Come talk to the same trainer to join me.",
-                         gS.trainer);
+                Boss b = bossKind(gS.trainer);
+                if (b == Boss::None)
+                    snprintf(msg, sizeof(msg),
+                             "[DUO] I'm about to battle trainer #%d and want a partner! Come talk to the same trainer to join me.",
+                             gS.trainer);
+                else
+                    snprintf(msg, sizeof(msg), "[DUO] I'm about to battle %s and want a partner! Come talk to them to join me.",
+                             bossName(b));
                 SendChat(msg);
                 setPrompt(2, "Waiting for a partner...", "Your room has been called in chat. Press B to battle solo instead.");
                 gS.step = Step::HostWaiting;

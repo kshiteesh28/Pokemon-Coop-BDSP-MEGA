@@ -107,10 +107,12 @@ bool LoadSettings(Settings& out) {
         } else if (!strcmp(key, "partner_trainer")) {
             out.partnerTrainer = atoi(val);
         } else if (!strcmp(key, "duo_ask")) {
-            // all | off | comma-separated trainer IDs (only ask for these)
+            // bosses | all | off | comma-separated trainer IDs (only ask for these)
             if (!strcmp(val, "off") || !strcmp(val, "no") || !strcmp(val, "0")) {
                 out.duoAsk = 0;
-            } else if (!strcmp(val, "all") || !val[0]) {
+            } else if (!strcmp(val, "bosses") || !val[0]) {
+                out.duoAsk = 3;
+            } else if (!strcmp(val, "all")) {
                 out.duoAsk = 1;
             } else {
                 out.duoAsk = 2;
