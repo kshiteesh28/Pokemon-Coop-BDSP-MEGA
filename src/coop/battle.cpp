@@ -47,12 +47,14 @@ void OnTrainerBattleBegin(void* setupParam, int32_t enemyID0, int32_t enemyID1, 
     if (gChallenge.active || setupParam == nullptr || !GetStartedLobby(lobby, kind, target)) return;
 
     auto* param = static_cast<Dpr::Battle::Logic::BATTLE_SETUP_PARAM::Object*>(setupParam);
+    TagBattleAfterSetup(setupParam);
     param->fields.result = kNotFinished;
     gChallenge = Challenge{true, param, lobby, enemyID0, 0};
     Log("Team challenge: this battle (trainer %d) counts for your lobby %d", enemyID0, lobby);
 }
 
 void BattleTick() {
+    TeamTick();
     if (!gChallenge.active) return;
     // Give the field a moment after the battle before reading the result.
     if (++gChallenge.fieldFrames < 30) return;
