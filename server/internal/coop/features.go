@@ -418,6 +418,18 @@ func (s *Server) battleJoin(c *client, id uint16) {
 		l.members = append(l.members, c)
 		c.lobby = l
 		s.broadcastLobby(l, protocol.MsgBattleLobby, s.lobbyState(l))
+		// Hand the newcomer (app and game) the teams already shared in this lobby.
+		for key, sp := range l.parties {
+			if key == c.key {
+				continue
+			}
+			out := (&protocol.PartyData{LobbyID: l.id, PlayerID: sp.pid, Data: sp.data}).Marshal()
+			for _, conn := range l.room.players {
+				if conn.key == c.key {
+					s.send(conn, protocol.MsgPartyData, out)
+				}
+			}
+		}
 	}
 }
 

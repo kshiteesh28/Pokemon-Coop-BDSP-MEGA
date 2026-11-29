@@ -616,3 +616,20 @@ func TestDuoQueryFindsOpenDuo(t *testing.T) {
 		t.Fatalf("got %+v", info)
 	}
 }
+
+func TestJoinerGetsTeamsSharedBeforeTheyJoined(t *testing.T) {
+	addr := startServer(t, Config{})
+	host, _ := joinID(t, addr, "JT", "Aaroh", 0)
+	friend, _ := joinID(t, addr, "JT", "Rahul", 0)
+	host.Send(protocol.MsgBattleCreate, (&protocol.BattleCreate{Kind: protocol.BattleFree, Target: 246, MaxPlayers: 2}).Marshal())
+	l := lobbyOf(t, host)
+	team := []byte{9, 8, 7}
+	host.Send(protocol.MsgPartyShare, (&protocol.PartyShare{LobbyID: l.LobbyID, Data: team}).Marshal())
+	time.Sleep(80 * time.Millisecond)
+	friend.Send(protocol.MsgBattleJoin, (&protocol.LobbyRef{LobbyID: l.LobbyID}).Marshal())
+	var pd protocol.PartyData
+	recv(t, friend, protocol.MsgPartyData, &pd)
+	if string(pd.Data) != string(team) {
+		t.Fatalf("got %+v", pd)
+	}
+}
