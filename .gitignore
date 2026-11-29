@@ -50,3 +50,7 @@ scripts/tools/*/obj/
 
 # Go module file for the co-op server (*.mod above is for Fortran)
 !server/go.mod
+
+# Your own game files and dump tools: never commit these
+/gamedump/
+/Il2CppDumper/
