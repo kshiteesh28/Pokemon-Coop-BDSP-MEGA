@@ -29,7 +29,14 @@ COOP_EXPORT void coop_trainer_battle_begin(void* setupParam, int32_t enemyID0, i
     coop::OnTrainerBattleBegin(setupParam, enemyID0, enemyID1, partnerID, rule);
 }
 
+// Called by the Mega module just BEFORE a trainer battle is set up. If a
+// teammate's team is here, turns the battle into a 2-vs-2 tag battle by
+// changing the rule, second opponent and partner. Returns 1 if it did.
+COOP_EXPORT int coop_tag_battle_override(int32_t enemyID0, int32_t* rule, int32_t* enemyID1, int32_t* partnerID) {
+    return coop::TagBattleOverride(enemyID0, rule, enemyID1, partnerID) ? 1 : 0;
+}
+
 // Version so the Mega module can tell which features this subsdk3 has.
 COOP_EXPORT int coop_bridge_version() {
-    return 2;
+    return 3;
 }
