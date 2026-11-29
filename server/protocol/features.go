@@ -24,6 +24,8 @@ const (
 	MsgBattleError  MsgType = 0x3B // S→C  lobby_id u16, code u8
 	MsgProgress     MsgType = 0x3C // S→C  count u8, count×(kind u8, target u16)
 	MsgBattleReport MsgType = 0x3D // C→S  lobby_id u16, outcome u8 (0 win, 1 loss), trainer_id i32: your own game's result
+	MsgPartyShare   MsgType = 0x3E // C→S  lobby_id u16, data: your game's party, for teammates' tag battles
+	MsgPartyData    MsgType = 0x3F // S→C  lobby_id u16, player_id u16, data: a teammate's party
 )
 
 // LEGEND_RESERVE_ACK status.
@@ -517,4 +519,60 @@ func (m *BattleReport) Unmarshal(b []byte) error {
 		m.TrainerID = r.i32()
 	}
 	return r.err
+}
+
+// MaxPartyData caps a shared party: 6 Pokémon of ~0x160 bytes each, plus headers.
+const MaxPartyData = 3072
+
+// PartyShare: your game sends its party when your team challenge starts, so
+// teammates' games can put your Pokémon beside theirs in a tag battle. The
+// data is opaque to the server (the game's own Pokémon format).
+type PartyShare struct {
+	LobbyID uint16
+	Data    []byte
+}
+
+func (m *PartyShare) Marshal() []byte {
+	w := &writer{}
+	w.u16(m.LobbyID)
+	w.b = append(w.b, m.Data...)
+	return w.b
+}
+
+func (m *PartyShare) Unmarshal(b []byte) error {
+	r := &reader{b: b}
+	m.LobbyID = r.u16()
+	if r.err != nil {
+		return r.err
+	}
+	if len(b)-2 > MaxPartyData {
+		return ErrTooLarge
+	}
+	m.Data = append([]byte(nil), b[2:]...)
+	return nil
+}
+
+// PartyData: a teammate's shared party, relayed by the server.
+type PartyData struct {
+	LobbyID  uint16
+	PlayerID uint16
+	Data     []byte
+}
+
+func (m *PartyData) Marshal() []byte {
+	w := &writer{}
+	w.u16(m.LobbyID)
+	w.u16(m.PlayerID)
+	w.b = append(w.b, m.Data...)
+	return w.b
+}
+
+func (m *PartyData) Unmarshal(b []byte) error {
+	r := &reader{b: b}
+	m.LobbyID, m.PlayerID = r.u16(), r.u16()
+	if r.err != nil {
+		return r.err
+	}
+	m.Data = append([]byte(nil), b[4:]...)
+	return nil
 }
