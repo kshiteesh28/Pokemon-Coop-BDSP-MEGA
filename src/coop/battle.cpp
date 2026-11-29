@@ -66,6 +66,7 @@ void BattleTick() {
 
     bool won = result == kResultWin;
     Log("[probe] battle result code %d -> %s", result, won ? "won" : "lost");
+    SyncEnd();
     SendBattleReport(gChallenge.lobby, won, gChallenge.trainer);
     gLastReported = gChallenge.lobby;
     ChatPush("", won ? "You won your side of the duo battle!" : "You lost your side of the duo battle.");

@@ -187,6 +187,7 @@ bool TagBattleAfterSetup(void* setupParam) {
         return false;
     }
     Log("Tag battle: %d of player #%d's Pokémon are fighting beside you", placed, from);
+    SyncBegin(setupParam, GetLobby().amHost);  // live 2v2: you each choose for your own Pokémon
     return true;
 }
 
