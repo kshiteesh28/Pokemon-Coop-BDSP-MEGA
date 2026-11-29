@@ -134,3 +134,18 @@ Every exchange also carries a fingerprint of all Pokémon's HP, plus the phase n
 - The `battle random seed #1, #2…` values should be the same on both PCs.
 - You shouldn't see any "drifted apart" or "phase … but the other game is in phase …" lines.
 - Try a move aimed at your ally, a move that hits everything (Earthquake/Surf), a switch, an item, and a faint. Check that both screens agree.
+
+## Defaults from the game's code map
+
+- **Who asks Solo / Duo:** `duo_ask = bosses` (the default) asks only before Gym Leader, Elite Four and Champion battles. It reads the trainer's type from the game's trainer table (`TrainerSystem.GetTrainerData` → `TypeID`), using these `Dpr.Trainer.TrainerType` values:
+  - Gym Leaders: `LEADER1..8` = 65, 78, 79, 80, 81, 82, 67, 83
+  - Elite Four: `BIGFOUR1..4` = 68–71
+  - Champion: `CHAMPION` = 72
+
+  `duo_ask = all` asks before every trainer battle, `off` never asks, and a list of trainer IDs asks only for those.
+- **What your partner looks like:** the player-character trainer, `HERO_01` = 487. Set `partner_trainer = 490` for `HEROINE_01`, or any trainer ID you like.
+- **Quick chat with a controller:** hold **ZL** and press a D-pad direction:
+  - Up: "Duo? Meet me at the Gym!"
+  - Right: "On my way!"
+  - Left: "Wait for me!"
+  - Down: "GG!"
