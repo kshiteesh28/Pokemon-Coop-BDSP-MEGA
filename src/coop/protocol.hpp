@@ -33,6 +33,8 @@ enum MsgType : uint8_t {
     BattleLeave = 0x34,
     BattleReady = 0x35,
     BattleStart = 0x36,
+    BattleAction = 0x37,
+    BattleTurn = 0x38,
     BattleEnd = 0x3A,
     BattleError = 0x3B,
     Progress = 0x3C,

@@ -46,6 +46,13 @@ volatile uint16_t gLobbyHost = 0;
 volatile uint8_t gLobbyMembers = 0;
 volatile bool gLobbyAllReady = false;
 
+// Battle sync: the seed from BATTLE_START and the latest BATTLE_TURN (guarded by gRemoteMutex).
+volatile uint64_t gBattleSeed = 0;
+uint8_t gTurnBuf[1024];
+size_t gTurnLen = 0;
+volatile uint16_t gTurnNo = 0;
+volatile uint32_t gTurnSeq = 0;
+
 // Other players in the room (distinct names other than yours), from ROOM_ROSTER.
 volatile int gRoomOthers = 0;
 
@@ -419,6 +426,8 @@ void handlePacket(uint8_t type, const uint8_t* p, size_t n) {
         }
         case BattleStart: {
             uint16_t id = r.get<uint16_t>();
+            uint32_t lo = r.get<uint32_t>(), hi = r.get<uint32_t>();
+            if (r.ok && id == gLobbyId) gBattleSeed = static_cast<uint64_t>(hi) << 32 | lo;
             if (r.ok && id == gLobbyId && gLobbyState != 1) {
                 gLobbyState = 1;
                 Log("Your team challenge started (lobby %d): your next trainer battle counts", id);
@@ -455,6 +464,18 @@ void handlePacket(uint8_t type, const uint8_t* p, size_t n) {
             }
             nn::os::UnlockMutex(&gRemoteMutex);
             if (take) Log("Got player #%d's team (%d Pokémon) for tag battles", from, r.p[r.off]);
+            break;
+        }
+        case BattleTurn: {
+            uint16_t id = r.get<uint16_t>();
+            uint16_t turn = r.get<uint16_t>();
+            if (!r.ok || id != gLobbyId || n > sizeof(gTurnBuf)) break;
+            nn::os::LockMutex(&gRemoteMutex);
+            memcpy(gTurnBuf, p, n);
+            gTurnLen = n;
+            gTurnNo = turn;
+            gTurnSeq = gTurnSeq + 1;
+            nn::os::UnlockMutex(&gRemoteMutex);
             break;
         }
         case Progress: {
@@ -616,6 +637,25 @@ bool GetStartedLobby(uint16_t& lobby, uint8_t& kind, uint16_t& target) {
 }
 
 const Settings& GetSettings() { return gSettings; }
+
+uint16_t MyPlayerId() { return gMyId; }
+uint64_t BattleSeed() { return gBattleSeed; }
+
+void SendBattleAction(uint16_t lobby, uint16_t turn, const uint8_t* data, size_t len) {
+    Writer w;
+    w.put<uint16_t>(lobby);
+    w.put<uint16_t>(turn);
+    w.bytes(data, len);
+    sendPacket(w, BattleAction);
+}
+
+size_t GetBattleTurn(uint16_t turn, uint8_t* out, size_t cap) {
+    nn::os::LockMutex(&gRemoteMutex);
+    size_t n = (gTurnNo == turn && gTurnLen <= cap) ? gTurnLen : 0;
+    if (n) memcpy(out, gTurnBuf, n);
+    nn::os::UnlockMutex(&gRemoteMutex);
+    return n;
+}
 
 int OthersInRoom() { return gConnected ? gRoomOthers : 0; }
 

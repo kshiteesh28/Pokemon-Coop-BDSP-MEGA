@@ -124,6 +124,16 @@ struct DuoAnswer {
     char host[25] = {};
 };
 int OthersInRoom();
+uint16_t MyPlayerId();
+uint64_t BattleSeed();  // from BATTLE_START for your lobby
+void SendBattleAction(uint16_t lobby, uint16_t turn, const uint8_t* data, size_t len);
+// Copies the server's BATTLE_TURN for this turn number, if it has arrived (0 if not).
+size_t GetBattleTurn(uint16_t turn, uint8_t* out, size_t cap);
+
+// Live 2v2 (sync.cpp): both games play the identical battle.
+void SyncBegin(void* setupParam, bool amHost);  // right after a duo battle is set up
+void SyncEnd();
+void SyncActions(void* section, void* instructions, uint8_t clientID);  // every client, every turn
 LobbyView GetLobby();
 uint32_t GetDuoAnswer(DuoAnswer& out);  // returns a counter that goes up with each answer
 uint32_t GetBattleErrorSeq();
