@@ -32,6 +32,8 @@ enum MsgType : uint8_t {
     BattleEnd = 0x3A,
     Progress = 0x3C,
     BattleReport = 0x3D,
+    PartyShare = 0x3E,
+    PartyData = 0x3F,
     Chat = 0x40,
 };
 
@@ -55,6 +57,12 @@ struct Writer {
             memcpy(buf + len, &v, sizeof(T));
             len += sizeof(T);
         }
+    }
+    bool bytes(const void* p, size_t n) {
+        if (len + n > sizeof(buf)) return false;
+        memcpy(buf + len, p, n);
+        len += n;
+        return true;
     }
     // Fixed-size, zero-padded UTF-8 string field.
     void str(const char* s, size_t n) {
