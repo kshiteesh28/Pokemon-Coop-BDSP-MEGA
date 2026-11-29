@@ -103,6 +103,11 @@ func (s *Server) handleFeature(c *client, t protocol.MsgType, p []byte, now time
 		if m.Unmarshal(p) == nil {
 			s.battleReport(c, m)
 		}
+	case protocol.MsgPartyShare:
+		var m protocol.PartyShare
+		if m.Unmarshal(p) == nil {
+			s.partyShare(c, m)
+		}
 	case protocol.MsgBattleResult:
 		var m protocol.BattleResult
 		if m.Unmarshal(p) == nil {
@@ -125,10 +130,38 @@ func (s *Server) sendInitialFeatureState(c *client) {
 		}
 	}
 	s.sendProgress(c)
-	// Joining from the game while your app is already in a lobby: tell the game.
+	// Joining from the game while your app is already in a lobby: tell the game,
+	// and hand it any teams your teammates have already shared.
 	if m := s.lobbyMember(c); m != c && m.lobby != nil {
 		s.send(c, protocol.MsgBattleLobby, s.lobbyState(m.lobby))
+		for key, sp := range m.lobby.parties {
+			if key != c.key {
+				s.send(c, protocol.MsgPartyData, (&protocol.PartyData{LobbyID: m.lobby.id, PlayerID: sp.pid, Data: sp.data}).Marshal())
+			}
+		}
 	}
+}
+
+// partyShare stores a member's team and passes it to everyone else in the
+// lobby (their app and game connections), for in-game tag battles.
+func (s *Server) partyShare(c *client, m protocol.PartyShare) {
+	member := s.lobbyMember(c)
+	l := member.lobby
+	if l == nil || l.id != m.LobbyID {
+		s.battleErr(c, m.LobbyID, protocol.BattleErrNotMember)
+		return
+	}
+	if l.parties == nil {
+		l.parties = map[string]sharedParty{}
+	}
+	l.parties[c.key] = sharedParty{member.pid, m.Data}
+	out := (&protocol.PartyData{LobbyID: l.id, PlayerID: member.pid, Data: m.Data}).Marshal()
+	for _, other := range l.room.players {
+		if other.key != c.key && s.lobbyMember(other).lobby == l {
+			s.send(other, protocol.MsgPartyData, out)
+		}
+	}
+	s.logf("room %s: %q shared their team (%d bytes) in lobby %d", l.room.code, c.app.Name, len(m.Data), l.id)
 }
 
 func (s *Server) broadcastLegend(room string, species uint16, state uint8, owner string) {
@@ -254,7 +287,13 @@ type lobby struct {
 	turn     uint16
 	actions  map[*client][]byte
 	deadline time.Time
-	reports  map[*client]uint8 // in-game results during a team challenge
+	reports  map[*client]uint8      // in-game results during a team challenge
+	parties  map[string]sharedParty // by player identity: teams shared for tag battles
+}
+
+type sharedParty struct {
+	pid  uint16
+	data []byte
 }
 
 func (s *Server) battleErr(c *client, id uint16, code uint8) {
@@ -379,6 +418,7 @@ func (s *Server) lobbyLeave(c *client) {
 	delete(l.ready, c)
 	delete(l.actions, c)
 	delete(l.reports, c)
+	delete(l.parties, c.key)
 	if len(l.members) == 0 {
 		delete(s.lobbies, l.id)
 		return

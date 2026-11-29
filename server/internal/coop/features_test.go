@@ -530,3 +530,40 @@ func TestGameReportsForLobbyMadeInApp(t *testing.T) {
 		t.Fatalf("end %+v", end)
 	}
 }
+
+func TestPartySharedWithTeammatesGame(t *testing.T) {
+	addr := startServer(t, Config{})
+	app, _ := joinID(t, addr, "PT", "Aaroh", 0)
+	friend, _ := joinID(t, addr, "PT", "Rahul", 0)
+	app.Send(protocol.MsgBattleCreate, (&protocol.BattleCreate{Kind: protocol.BattleGym, Target: 1, MaxPlayers: 2}).Marshal())
+	l := lobbyOf(t, app)
+	friend.Send(protocol.MsgBattleJoin, (&protocol.LobbyRef{LobbyID: l.LobbyID}).Marshal())
+	time.Sleep(80 * time.Millisecond)
+	game, _ := joinID(t, addr, "PT", "Aaroh", 0) // Aaroh's game
+	lobbyOf(t, game)
+
+	team := []byte{1, 2, 3, 4, 5}
+	friend.Send(protocol.MsgPartyShare, (&protocol.PartyShare{LobbyID: l.LobbyID, Data: team}).Marshal())
+	var pd protocol.PartyData
+	recv(t, game, protocol.MsgPartyData, &pd)
+	if pd.LobbyID != l.LobbyID || string(pd.Data) != string(team) {
+		t.Fatalf("got %+v", pd)
+	}
+
+	// A game that reconnects later still gets the team.
+	game.Close()
+	time.Sleep(80 * time.Millisecond)
+	late, _ := joinID(t, addr, "PT", "Aaroh", 0)
+	var pd2 protocol.PartyData
+	recv(t, late, protocol.MsgPartyData, &pd2)
+	if string(pd2.Data) != string(team) {
+		t.Fatalf("late got %+v", pd2)
+	}
+
+	// Not in the lobby: refused.
+	stranger, _ := joinID(t, addr, "PT", "Kshiteesh", 0)
+	stranger.Send(protocol.MsgPartyShare, (&protocol.PartyShare{LobbyID: l.LobbyID, Data: team}).Marshal())
+	if code := battleErr(t, stranger); code != protocol.BattleErrNotMember {
+		t.Fatalf("stranger code %d", code)
+	}
+}
