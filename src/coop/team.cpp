@@ -133,10 +133,9 @@ int fillPartnerParty(Pml::PokeParty::Object* target, const uint8_t* data, size_t
 }  // namespace
 
 void TeamTick() {
-    uint16_t lobby = 0;
-    uint8_t kind = 0;
-    uint16_t target = 0;
-    if (!GetStartedLobby(lobby, kind, target)) {
+    // Share as soon as you're in a lobby, so teammates have your team before it starts.
+    uint16_t lobby = GetLobby().id;
+    if (lobby == 0 || !IsConnected()) {
         gSharedForLobby = 0;
         return;
     }
