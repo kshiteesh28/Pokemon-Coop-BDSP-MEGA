@@ -633,3 +633,34 @@ func TestJoinerGetsTeamsSharedBeforeTheyJoined(t *testing.T) {
 		t.Fatalf("got %+v", pd)
 	}
 }
+
+func TestLiveDuoTurnRelay(t *testing.T) {
+	addr := startServer(t, Config{})
+	host, _ := joinID(t, addr, "LD", "Aaroh", 0)
+	friend, _ := joinID(t, addr, "LD", "Rahul", 0)
+	host.Send(protocol.MsgBattleCreate, (&protocol.BattleCreate{Kind: protocol.BattleFree, Target: 246, MaxPlayers: 2}).Marshal())
+	l := lobbyOf(t, host)
+	friend.Send(protocol.MsgBattleJoin, (&protocol.LobbyRef{LobbyID: l.LobbyID}).Marshal())
+	time.Sleep(80 * time.Millisecond)
+	for _, c := range []*mockclient.Client{host, friend} {
+		c.Send(protocol.MsgBattleReady, (&protocol.BattleReady{LobbyID: l.LobbyID, Ready: 1}).Marshal())
+	}
+	time.Sleep(80 * time.Millisecond)
+	host.Send(protocol.MsgBattleStart, (&protocol.LobbyRef{LobbyID: l.LobbyID}).Marshal())
+	var hs, fs protocol.BattleStart
+	recv(t, host, protocol.MsgBattleStart, &hs)
+	recv(t, friend, protocol.MsgBattleStart, &fs)
+	if hs.Seed != fs.Seed {
+		t.Fatalf("seeds differ: %x vs %x", hs.Seed, fs.Seed)
+	}
+	// Turn 1: both send their choices; both get both.
+	host.Send(protocol.MsgBattleAction, (&protocol.BattleAction{LobbyID: l.LobbyID, Turn: 1, Data: []byte{1, 2}}).Marshal())
+	friend.Send(protocol.MsgBattleAction, (&protocol.BattleAction{LobbyID: l.LobbyID, Turn: 1, Data: []byte{3}}).Marshal())
+	for _, c := range []*mockclient.Client{host, friend} {
+		var turn protocol.BattleTurn
+		recv(t, c, protocol.MsgBattleTurn, &turn)
+		if turn.Turn != 1 || len(turn.Actions) != 2 {
+			t.Fatalf("turn %+v", turn)
+		}
+	}
+}

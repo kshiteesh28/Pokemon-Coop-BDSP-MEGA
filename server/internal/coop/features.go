@@ -510,6 +510,7 @@ func (s *Server) battleStart(c *client, id uint16, now time.Time) {
 }
 
 func (s *Server) battleAction(c *client, m protocol.BattleAction, now time.Time) {
+	c = s.lobbyMember(c) // the game plays turns for a lobby its app may have joined
 	l := c.lobby
 	if l == nil || l.id != m.LobbyID || l.state != protocol.LobbyInBattle {
 		s.battleErr(c, m.LobbyID, protocol.BattleErrNotMember)
