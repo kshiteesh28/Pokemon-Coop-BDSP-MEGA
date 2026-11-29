@@ -107,3 +107,24 @@ The co-op module draws its own overlay on top of the game (`src/coop/overlay.cpp
 **Limits:**
 - A trainer you've already beaten won't battle again, so you can only join a duo against a trainer you haven't beaten.
 - Controller-only players can see chat and answer Solo / Duo, but need a keyboard to type.
+
+## Live 2v2 (stage 2): both games play the same battle
+
+In a duo, each of you picks moves for your own Pokémon, and those choices play out in both games (`src/coop/sync.cpp`).
+- Both games seed the battle with the server's seed from `BATTLE_START`. The seed is written into `BATTLE_SETUP_PARAM.recRandSeed`.
+- Every turn, the Mega module's `createPokeAction_FromClientInstruction` hook first calls `coop_sync_actions`:
+  - Your game sends your choices for the turn as the battle's raw action words.
+  - The host also sends the opponent's choices.
+  - Each game also sends a fingerprint of every Pokémon's HP at the start of the turn.
+- The server answers with `BATTLE_TURN` once both have sent.
+  - Your partner's choices replace the AI's for battle client 2.
+  - On the joining game, the host's opponent choices replace the AI's for clients 1 and 3.
+- While your partner is choosing, your game waits. After ~90 s with no answer, the AI takes over their side.
+- If the HP fingerprints ever differ, chat says the battles drifted apart. Both games then finish on their own.
+
+**What the first test settles** (all in `pokemon-coop-log.txt`, `[sync]` lines):
+1. Does the game use our seed? Look for `seed the game is using:` on turn 1. It should match `seed` from `live duo battle:` and be the same on both PCs. If not, the game picks its own seed and we need to hook its random number setup.
+2. Do the moves match? Use a move on the opponent, then check both screens show the same thing.
+3. Ally targeting. Your partner stands in the other slot in each game. If a move aimed at "my ally" hits the wrong Pokémon, the target needs translating. The raw action words in the log show where the target is stored.
+4. Fainted Pokémon. Replacements after a faint are chosen in a different step that isn't synced yet, so the AI picks your partner's next Pokémon. That's the next piece to add.
+5. Moves that hit both sides (Earthquake, Surf) may roll damage in a different order, because your positions are swapped between the two games. The HP fingerprint will catch it if that happens.
