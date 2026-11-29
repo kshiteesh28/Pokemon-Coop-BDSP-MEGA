@@ -1872,6 +1872,24 @@ HOOK_DEFINE_TRAMPOLINE(ProcessActionCore$$action) {
     }
 };
 
+// Optional link to the co-op client's live 2v2 sync (no-op without subsdk3).
+namespace coopbridge {
+using SyncActionsFn = void (*)(void* section, void* instructions, uint8_t clientID);
+
+inline SyncActionsFn syncActions() {
+    static bool looked = false;
+    static SyncActionsFn fn = nullptr;
+    if (!looked) {
+        looked = true;
+        uintptr_t address = 0;
+        if (nn::ro::LookupSymbol(&address, "coop_sync_actions") == 0 && address != 0) {
+            fn = reinterpret_cast<SyncActionsFn>(address);
+        }
+    }
+    return fn;
+}
+}  // namespace coopbridge
+
 HOOK_DEFINE_TRAMPOLINE(createPokeAction_FromClientInstruction) {
     static void Callback(Dpr::Battle::Logic::Section_StoreActions::Object* __this,
                          Dpr::Battle::Logic::PokeActionContainer::Object* actionContainer,
@@ -1880,6 +1898,13 @@ HOOK_DEFINE_TRAMPOLINE(createPokeAction_FromClientInstruction) {
                          const void* methodInfo) {
         system_load_typeinfo(0x78dd);
         system_load_typeinfo(0x78c7);
+
+        // Co-op live 2v2: swap in the partner's real choices before anything reads them.
+        if (__this != nullptr && instructions != nullptr) {
+            if (auto fn = coopbridge::syncActions()) {
+                fn(__this, instructions, clientID);
+            }
+        }
 
         if (__this == nullptr || actionContainer == nullptr || instructions == nullptr) {
             Orig(__this, actionContainer, instructions, clientID, methodInfo);
