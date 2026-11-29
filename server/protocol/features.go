@@ -26,6 +26,8 @@ const (
 	MsgBattleReport MsgType = 0x3D // C→S  lobby_id u16, outcome u8 (0 win, 1 loss), trainer_id i32: your own game's result
 	MsgPartyShare   MsgType = 0x3E // C→S  lobby_id u16, data: your game's party, for teammates' tag battles
 	MsgPartyData    MsgType = 0x3F // S→C  lobby_id u16, player_id u16, data: a teammate's party
+	MsgDuoQuery     MsgType = 0x41 // C→S  trainer u16: is someone waiting for a partner against this trainer?
+	MsgDuoInfo      MsgType = 0x42 // S→C  trainer u16, lobby_id u16 (0 = nobody), host_id u16, host_name[24]
 )
 
 // LEGEND_RESERVE_ACK status.
@@ -575,4 +577,38 @@ func (m *PartyData) Unmarshal(b []byte) error {
 	}
 	m.Data = append([]byte(nil), b[4:]...)
 	return nil
+}
+
+// DuoQuery: the game is about to battle a trainer and asks whether someone in
+// the room already opened a duo against them (an open lobby with that target).
+type DuoQuery struct{ Trainer uint16 }
+
+func (m *DuoQuery) Marshal() []byte { w := &writer{}; w.u16(m.Trainer); return w.b }
+func (m *DuoQuery) Unmarshal(b []byte) error {
+	r := &reader{b: b}
+	m.Trainer = r.u16()
+	return r.err
+}
+
+// DuoInfo answers DuoQuery. LobbyID 0 means nobody is waiting.
+type DuoInfo struct {
+	Trainer  uint16
+	LobbyID  uint16
+	HostID   uint16
+	HostName string
+}
+
+func (m *DuoInfo) Marshal() []byte {
+	w := &writer{}
+	w.u16(m.Trainer)
+	w.u16(m.LobbyID)
+	w.u16(m.HostID)
+	w.str(m.HostName, 24)
+	return w.b
+}
+func (m *DuoInfo) Unmarshal(b []byte) error {
+	r := &reader{b: b}
+	m.Trainer, m.LobbyID, m.HostID = r.u16(), r.u16(), r.u16()
+	m.HostName = r.str(24)
+	return r.err
 }

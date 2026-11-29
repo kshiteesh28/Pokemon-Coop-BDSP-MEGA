@@ -108,6 +108,11 @@ func (s *Server) handleFeature(c *client, t protocol.MsgType, p []byte, now time
 		if m.Unmarshal(p) == nil {
 			s.partyShare(c, m)
 		}
+	case protocol.MsgDuoQuery:
+		var m protocol.DuoQuery
+		if m.Unmarshal(p) == nil {
+			s.duoQuery(c, m.Trainer)
+		}
 	case protocol.MsgBattleResult:
 		var m protocol.BattleResult
 		if m.Unmarshal(p) == nil {
@@ -140,6 +145,21 @@ func (s *Server) sendInitialFeatureState(c *client) {
 			}
 		}
 	}
+}
+
+// duoQuery tells a game whether someone in its room is waiting for a partner
+// against this trainer: an open, not-full lobby with that target, made by
+// another player.
+func (s *Server) duoQuery(c *client, trainer uint16) {
+	info := protocol.DuoInfo{Trainer: trainer}
+	for _, l := range s.lobbies {
+		if l.room == c.room && l.target == trainer && l.state == protocol.LobbyOpen && len(l.members) < l.max &&
+			l.host.key != c.key {
+			info.LobbyID, info.HostID, info.HostName = l.id, l.host.pid, l.host.app.Name
+			break
+		}
+	}
+	s.send(c, protocol.MsgDuoInfo, info.Marshal())
 }
 
 // partyShare stores a member's team and passes it to everyone else in the

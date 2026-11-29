@@ -586,3 +586,33 @@ func TestRoomLimitCountsPlayersNotConnections(t *testing.T) {
 		}
 	}
 }
+
+func TestDuoQueryFindsOpenDuo(t *testing.T) {
+	addr := startServer(t, Config{})
+	host, _ := joinID(t, addr, "DQ", "Aaroh", 0)
+	friend, _ := joinID(t, addr, "DQ", "Rahul", 0)
+
+	friend.Send(protocol.MsgDuoQuery, (&protocol.DuoQuery{Trainer: 246}).Marshal())
+	var none protocol.DuoInfo
+	recv(t, friend, protocol.MsgDuoInfo, &none)
+	if none.LobbyID != 0 {
+		t.Fatalf("expected nobody, got %+v", none)
+	}
+
+	host.Send(protocol.MsgBattleCreate, (&protocol.BattleCreate{Kind: protocol.BattleFree, Target: 246, MaxPlayers: 2}).Marshal())
+	l := lobbyOf(t, host)
+
+	host.Send(protocol.MsgDuoQuery, (&protocol.DuoQuery{Trainer: 246}).Marshal())
+	var own protocol.DuoInfo
+	recv(t, host, protocol.MsgDuoInfo, &own)
+	if own.LobbyID != 0 {
+		t.Fatalf("host shouldn't find their own duo: %+v", own)
+	}
+
+	friend.Send(protocol.MsgDuoQuery, (&protocol.DuoQuery{Trainer: 246}).Marshal())
+	var info protocol.DuoInfo
+	recv(t, friend, protocol.MsgDuoInfo, &info)
+	if info.LobbyID != l.LobbyID || info.HostName != "Aaroh" {
+		t.Fatalf("got %+v", info)
+	}
+}
