@@ -133,7 +133,7 @@ size_t GetBattleTurn(uint16_t turn, uint8_t* out, size_t cap);
 // Live 2v2 (sync.cpp): both games play the identical battle.
 void SyncBegin(void* setupParam, bool amHost);  // right after a duo battle is set up
 void SyncEnd();
-void SyncActions(void* section, void* instructions, uint8_t clientID);  // every client, every turn
+void InstallSyncHooks();  // battle phase + random seed hooks (sync.cpp)
 LobbyView GetLobby();
 uint32_t GetDuoAnswer(DuoAnswer& out);  // returns a counter that goes up with each answer
 uint32_t GetBattleErrorSeq();

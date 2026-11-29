@@ -788,6 +788,7 @@ void StartNetwork() {
     gStarted = true;
     ChatInit();
     InstallDuoHooks();
+    InstallSyncHooks();
     nn::os::InitializeMutex(&gSendMutex, false, 0);
     nn::os::InitializeMutex(&gRemoteMutex, false, 0);
     // Priority 44: below the game's main and render threads.
