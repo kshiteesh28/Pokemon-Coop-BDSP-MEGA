@@ -162,7 +162,10 @@ bool TagBattleOverride(int32_t enemyID0, int32_t* rule, int32_t* enemyID1, int32
         return false;
     *rule = static_cast<int32_t>(BtlRule::BTL_RULE_DOUBLE);
     if (*enemyID1 == 0) *enemyID1 = enemyID0;  // the trainer gets a second side so it's 2 vs 2
-    *partnerID = s.partnerTrainer > 0 ? s.partnerTrainer : enemyID0;
+    // The partner's look: the player-character trainer (Dpr.Trainer.TrainerID.HERO_01 = 487)
+    // so your friend shows up as a trainer like you, not as a copy of the leader.
+    constexpr int32_t kHeroTrainer = 487;
+    *partnerID = s.partnerTrainer > 0 ? s.partnerTrainer : kHeroTrainer;
     gTagPending = true;
     Log("Tag battle: you + teammate vs trainer %d / %d (partner look: trainer %d)", enemyID0, *enemyID1, *partnerID);
     return true;

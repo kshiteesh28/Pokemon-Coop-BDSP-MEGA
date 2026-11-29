@@ -25,8 +25,8 @@ struct Settings {
     char name[25] = {};
     char password[17] = {};
     bool tagBattles = true;      // tag_battles = on/off: teammates' teams join your trainer battles
-    int32_t partnerTrainer = 0;  // partner_trainer = N: trainer ID whose look the partner uses (0 = the opponent's)
-    int duoAsk = 1;              // duo_ask = all (1) / off (0) / list of trainer IDs (2)
+    int32_t partnerTrainer = 0;  // partner_trainer = N: trainer ID whose look the partner uses (0 = player character, 487; Dawn is 490)
+    int duoAsk = 3;              // duo_ask = bosses (3, default) / all (1) / off (0) / list of trainer IDs (2)
     int32_t duoTrainers[32] = {};
     int duoTrainerCount = 0;
     bool loaded = false;
