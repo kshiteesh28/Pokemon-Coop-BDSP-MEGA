@@ -42,6 +42,18 @@ LegendOwner gLegends[40];
 volatile uint16_t gLobbyId = 0;
 volatile uint8_t gLobbyKind = 0, gLobbyState = 0;
 volatile uint16_t gLobbyTarget = 0;
+volatile uint16_t gLobbyHost = 0;
+volatile uint8_t gLobbyMembers = 0;
+volatile bool gLobbyAllReady = false;
+
+// Other players in the room (distinct names other than yours), from ROOM_ROSTER.
+volatile int gRoomOthers = 0;
+
+// Latest DUO_INFO answer, and the latest battle error.
+volatile uint32_t gDuoSeq = 0;
+DuoAnswer gDuo;
+volatile uint32_t gBattleErrSeq = 0;
+volatile uint8_t gBattleErrCode = 0;
 
 // The first teammate's shared team for your lobby (guarded by gRemoteMutex).
 uint8_t gTeam[3072];
@@ -127,11 +139,16 @@ void disconnect(const char* why) {
     nn::os::UnlockMutex(&gRemoteMutex);
     gLobbyId = 0;
     gLobbyState = 0;
+    gLobbyMembers = 0;
+    gRoomOthers = 0;
     nn::os::LockMutex(&gRemoteMutex);
     gTeamLen = 0;
     nn::os::UnlockMutex(&gRemoteMutex);
     ResetLegendReports();
-    if (was) Log("Disconnected: %s", why);
+    if (was) {
+        Log("Disconnected: %s", why);
+        ChatPush("", "Lost connection to the co-op server, reconnecting...");
+    }
     setError("%s", why);
 }
 
@@ -224,6 +241,11 @@ bool connectAndHello(const LocalState& st) {
         gConnected = true;
         nn::os::UnlockMutex(&gSendMutex);
         Log("Joined room %s on %s:%d as #%d", gSettings.room, gSettings.host, gSettings.port, id);
+        {
+            char note[96];
+            snprintf(note, sizeof(note), "Joined room %s. Press T or Enter to chat.", gSettings.room);
+            ChatPush("", note);
+        }
         setError("%s", "");
         return true;
     }
@@ -294,6 +316,44 @@ void handlePacket(uint8_t type, const uint8_t* p, size_t n) {
             memcpy(text, p + r.off, tl);
             text[tl] = 0;
             Log("[chat] %s: %s", id == 0 ? "server" : name, text);
+            ChatPush(id == 0 ? "server" : name, text);
+            break;
+        }
+        case RoomRoster: {
+            uint8_t count = r.get<uint8_t>();
+            int others = 0;
+            char seen[8][25] = {};
+            for (uint8_t i = 0; i < count && r.ok; i++) {
+                r.get<uint16_t>();
+                r.get<int32_t>();
+                char name[25];
+                r.str(name, 24, sizeof(name));
+                if (!r.ok || !strcmp(name, gSettings.name)) continue;  // you (game or app)
+                bool dup = false;
+                for (int k = 0; k < others; k++) dup |= !strcmp(seen[k], name);
+                if (!dup && others < 8) strcpy(seen[others++], name);
+            }
+            if (r.ok) gRoomOthers = others;
+            break;
+        }
+        case DuoInfo: {
+            DuoAnswer a;
+            a.trainer = r.get<uint16_t>();
+            a.lobby = r.get<uint16_t>();
+            r.get<uint16_t>();  // host id
+            r.str(a.host, 24, sizeof(a.host));
+            if (!r.ok) break;
+            gDuo = a;
+            gDuoSeq = gDuoSeq + 1;
+            break;
+        }
+        case BattleError: {
+            uint16_t id = r.get<uint16_t>();
+            uint8_t code = r.get<uint8_t>();
+            if (!r.ok) break;
+            gBattleErrCode = code;
+            gBattleErrSeq = gBattleErrSeq + 1;
+            Log("Battle lobby %d error %d", id, code);
             break;
         }
         case LegendReserveAck: {
@@ -338,10 +398,21 @@ void handlePacket(uint8_t type, const uint8_t* p, size_t n) {
             uint16_t id = r.get<uint16_t>();
             uint8_t kind = r.get<uint8_t>();
             uint16_t target = r.get<uint16_t>();
-            r.get<uint16_t>();  // host
+            uint16_t host = r.get<uint16_t>();
             uint8_t state = r.get<uint8_t>();
+            r.get<uint8_t>();  // max players
+            uint8_t count = r.get<uint8_t>();
             if (!r.ok) break;
+            bool allReady = count > 0;
+            for (uint8_t i = 0; i < count; i++) {
+                r.get<uint16_t>();  // player
+                uint8_t ready = r.get<uint8_t>();
+                r.get<uint8_t>();  // completed
+                r.get<uint8_t>();  // report
+                if (!ready) allReady = false;
+            }
             bool started = state == 1 && (gLobbyId != id || gLobbyState != 1);
+            gLobbyMembers = count, gLobbyAllReady = allReady, gLobbyHost = host;
             gLobbyId = id, gLobbyKind = kind, gLobbyTarget = target, gLobbyState = state;
             if (started) Log("Your team challenge started (lobby %d): your next trainer battle counts", id);
             break;
@@ -366,6 +437,7 @@ void handlePacket(uint8_t type, const uint8_t* p, size_t n) {
             if (gTeamLobby == id) gTeamLen = 0;
             nn::os::UnlockMutex(&gRemoteMutex);
             Log(outcome == 0 ? "Team challenge WON! Badges recorded for the team" : "Team challenge lost. Try again!");
+            ChatPush("", outcome == 0 ? "Duo battle: your team WON!" : "Duo battle: your team lost. Try again!");
             break;
         }
         case PartyData: {
@@ -545,6 +617,68 @@ bool GetStartedLobby(uint16_t& lobby, uint8_t& kind, uint16_t& target) {
 
 const Settings& GetSettings() { return gSettings; }
 
+int OthersInRoom() { return gConnected ? gRoomOthers : 0; }
+
+LobbyView GetLobby() {
+    LobbyView v;
+    v.id = gLobbyId;
+    v.target = gLobbyTarget;
+    v.state = gLobbyState;
+    v.members = gLobbyMembers;
+    v.allReady = gLobbyAllReady;
+    v.amHost = gLobbyHost == gMyId;
+    return v;
+}
+
+uint32_t GetDuoAnswer(DuoAnswer& out) {
+    out = gDuo;
+    return gDuoSeq;
+}
+
+uint32_t GetBattleErrorSeq() { return gBattleErrSeq; }
+
+static void sendU16(uint8_t type, uint16_t v) {
+    Writer w;
+    w.put<uint16_t>(v);
+    sendPacket(w, type);
+}
+
+void SendDuoQuery(uint16_t trainer) { sendU16(DuoQuery, trainer); }
+void SendBattleJoin(uint16_t lobby) { sendU16(BattleJoin, lobby); }
+void SendBattleStart(uint16_t lobby) { sendU16(BattleStart, lobby); }
+
+void SendBattleCreate(uint8_t kind, uint16_t target, uint8_t maxPlayers) {
+    Writer w;
+    w.put<uint8_t>(kind);
+    w.put<uint16_t>(target);
+    w.put<uint8_t>(maxPlayers);
+    sendPacket(w, BattleCreate);
+}
+
+void SendBattleReady(uint16_t lobby, bool ready) {
+    Writer w;
+    w.put<uint16_t>(lobby);
+    w.put<uint8_t>(ready ? 1 : 0);
+    sendPacket(w, BattleReady);
+}
+
+void SendBattleLeave(uint16_t lobby) {
+    sendU16(BattleLeave, lobby);
+    if (gLobbyId == lobby) {
+        gLobbyId = 0;
+        gLobbyState = 0;
+        gLobbyMembers = 0;
+    }
+}
+
+void SendChat(const char* text) {
+    size_t n = strnlen(text, 200);
+    if (n == 0) return;
+    Writer w;
+    w.bytes(text, n);
+    if (!sendPacket(w, Chat)) ChatPush("co-op", "Not connected: message not sent");
+}
+
 void SendPartyShare(uint16_t lobby, const uint8_t* data, size_t len) {
     Writer w;
     w.put<uint16_t>(lobby);
@@ -612,6 +746,8 @@ int GetRemotePlayers(RemotePlayer* out, int max) {
 void StartNetwork() {
     if (gStarted) return;
     gStarted = true;
+    ChatInit();
+    InstallDuoHooks();
     nn::os::InitializeMutex(&gSendMutex, false, 0);
     nn::os::InitializeMutex(&gRemoteMutex, false, 0);
     // Priority 44: below the game's main and render threads.

@@ -26,6 +26,9 @@ struct Settings {
     char password[17] = {};
     bool tagBattles = true;      // tag_battles = on/off: teammates' teams join your trainer battles
     int32_t partnerTrainer = 0;  // partner_trainer = N: trainer ID whose look the partner uses (0 = the opponent's)
+    int duoAsk = 1;              // duo_ask = all (1) / off (0) / list of trainer IDs (2)
+    int32_t duoTrainers[32] = {};
+    int duoTrainerCount = 0;
     bool loaded = false;
 };
 
@@ -100,10 +103,60 @@ bool IsTrackedLegend(uint16_t species);
 // Team challenges (battle.cpp + net.cpp). Main thread only.
 void OnTrainerBattleBegin(void* setupParam, int32_t enemyID0, int32_t enemyID1, int32_t partnerID, int32_t rule);
 void BattleTick();
+uint16_t LastReportedLobby();  // the lobby whose battle you already reported
 // True if you're in a battle lobby the host has started.
 bool GetStartedLobby(uint16_t& lobby, uint8_t& kind, uint16_t& target);
 // Tells the server how your side of the team challenge went.
 void SendBattleReport(uint16_t lobby, bool won, int32_t trainerID);
+
+// Lobbies, duos and chat from inside the game (net.cpp).
+struct LobbyView {
+    uint16_t id = 0;
+    uint16_t target = 0;
+    uint8_t state = 0;  // 0 open, 1 battle started
+    uint8_t members = 0;
+    bool allReady = false;
+    bool amHost = false;
+};
+struct DuoAnswer {
+    uint16_t trainer = 0;
+    uint16_t lobby = 0;  // 0 = nobody waiting
+    char host[25] = {};
+};
+int OthersInRoom();
+LobbyView GetLobby();
+uint32_t GetDuoAnswer(DuoAnswer& out);  // returns a counter that goes up with each answer
+uint32_t GetBattleErrorSeq();
+void SendDuoQuery(uint16_t trainer);
+void SendBattleCreate(uint8_t kind, uint16_t target, uint8_t maxPlayers);
+void SendBattleJoin(uint16_t lobby);
+void SendBattleReady(uint16_t lobby, bool ready);
+void SendBattleStart(uint16_t lobby);
+void SendBattleLeave(uint16_t lobby);
+void SendChat(const char* text);
+
+// In-game chat log (chat.cpp). Safe from any thread once ChatInit has run.
+void ChatInit();  // main thread, at startup
+uint64_t NowMs();  // milliseconds since boot
+void ChatPush(const char* name, const char* text);
+struct ChatLine {
+    char text[232];
+    uint64_t tick;  // when it arrived (NowMs)
+};
+int ChatSnapshot(ChatLine* out, int max);  // newest last
+
+// In-game overlay (overlay.cpp): draws chat + prompts, reads keyboard/controller.
+void InstallOverlayHooks();
+// Solo / Duo prompt shown by the overlay, answered by the player (duo.cpp).
+struct PromptView {
+    int kind = 0;  // 0 none, 1 choose between two options, 2 waiting (B cancels)
+    char title[128] = {};
+    char detail[160] = {};
+    char option[2][24] = {};
+};
+PromptView GetPrompt();
+void AnswerPrompt(int choice);  // 0 / 1 for options; -2 for "cancel" while waiting
+void InstallDuoHooks();  // the script hook that asks Solo / Duo before trainer battles
 
 // Tag battles with a teammate's real team (team.cpp + net.cpp).
 void TeamTick();  // shares your party once your challenge starts
