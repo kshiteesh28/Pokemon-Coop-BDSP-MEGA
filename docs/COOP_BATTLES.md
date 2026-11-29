@@ -110,21 +110,27 @@ The co-op module draws its own overlay on top of the game (`src/coop/overlay.cpp
 
 ## Live 2v2 (stage 2): both games play the same battle
 
-In a duo, each of you picks moves for your own Pokémon, and those choices play out in both games (`src/coop/sync.cpp`).
-- Both games seed the battle with the server's seed from `BATTLE_START`. The seed is written into `BATTLE_SETUP_PARAM.recRandSeed`.
-- Every turn, the Mega module's `createPokeAction_FromClientInstruction` hook first calls `coop_sync_actions`:
-  - Your game sends your choices for the turn as the battle's raw action words.
-  - The host also sends the opponent's choices.
-  - Each game also sends a fingerprint of every Pokémon's HP at the start of the turn.
-- The server answers with `BATTLE_TURN` once both have sent.
-  - Your partner's choices replace the AI's for battle client 2.
-  - On the joining game, the host's opponent choices replace the AI's for clients 1 and 3.
-- While your partner is choosing, your game waits. After ~90 s with no answer, the AI takes over their side.
-- If the HP fingerprints ever differ, chat says the battles drifted apart. Both games then finish on their own.
+In a duo, each of you picks moves for your own Pokémon, and both games play out those choices (`src/coop/sync.cpp`). The addresses come from the game's own code map (Il2CppDumper on Brilliant Diamond 1.3.0), and they match the offsets this repo already uses.
 
-**What the first test settles** (all in `pokemon-coop-log.txt`, `[sync]` lines):
-1. Does the game use our seed? Look for `seed the game is using:` on turn 1. It should match `seed` from `live duo battle:` and be the same on both PCs. If not, the game picks its own seed and we need to hook its random number setup.
-2. Do the moves match? Use a move on the opponent, then check both screens show the same thing.
-3. Ally targeting. Your partner stands in the other slot in each game. If a move aimed at "my ally" hits the wrong Pokémon, the target needs translating. The raw action words in the log show where the target is stored.
-4. Fainted Pokémon. Replacements after a faint are chosen in a different step that isn't synced yet, so the AI picks your partner's next Pokémon. That's the next piece to add.
-5. Moves that hit both sides (Earthquake, Surf) may roll damage in a different order, because your positions are swapped between the two games. The HP fingerprint will catch it if that happens.
+1. **Same randomness.** Every battle random generator that seeds itself calls `Dpr.Battle.Logic.Random.GenerateSeed()`. During a duo battle, that function hands out a fixed sequence derived from the server's seed (`BATTLE_START`), so both games roll the same numbers. Each seed is logged (`[sync] battle random seed #n`).
+2. **Same choices, every phase.** The battle passes everyone's choices to `ServerCommandGenerator` once per phase:
+   - `GenerateOperations`: the normal turn
+   - `GenerateOperations_ForCover`: sending in a Pokémon after a faint
+   - `GenerateOperations_ForInterruptPokeChange`: U-turn, Volt Switch, Baton Pass
+   - `GenerateOperations_PokeChange_AfterFirstPokeIn`
+
+   Before each phase, your game sends your choices, and the host also sends the opponent's. Then it waits for the server's `BATTLE_TURN` and swaps in your partner's choices. On the joining game, it also swaps in the host's opponent choices.
+3. **Translated between the two games.** A choice is a packed 64-bit `BTL_ACTION_PARAM`:
+   - `cmd`: bits 0–3
+   - `pokeID`: bits 4–8
+   - FIGHT `targetPos`: bits 9–12
+   - ITEM `targetID`: bits 9–16
+
+   Your Pokémon IDs and your partner's swap between the games, and so do battle positions 0 and 2. Both are remapped using the game's own `PokeID.PokeIdToClientId` / `GetClientBasePokeId`.
+
+Every exchange also carries a fingerprint of all Pokémon's HP, plus the phase number. If the two games ever disagree, the `[sync]` log line says on which round, and chat warns you.
+
+**Things to check in the first test** (`[sync]` lines in `pokemon-coop-log.txt` on both PCs):
+- The `battle random seed #1, #2…` values should be the same on both PCs.
+- You shouldn't see any "drifted apart" or "phase … but the other game is in phase …" lines.
+- Try a move aimed at your ally, a move that hits everything (Earthquake/Surf), a switch, an item, and a faint. Check that both screens agree.
