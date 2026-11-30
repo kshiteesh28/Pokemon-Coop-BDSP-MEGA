@@ -16,6 +16,12 @@ const wait = 2 * time.Second
 
 func startServer(t *testing.T, cfg Config) string {
 	t.Helper()
+	_, addr := startServerWith(t, cfg)
+	return addr
+}
+
+func startServerWith(t *testing.T, cfg Config) (*Server, string) {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +37,7 @@ func startServer(t *testing.T, cfg Config) string {
 	}
 	go func() { srv.Serve(ctx, ln); close(done) }()
 	t.Cleanup(func() { cancel(); <-done })
-	return ln.Addr().String()
+	return srv, ln.Addr().String()
 }
 
 func join(t *testing.T, addr, room, name string, zone int32, pw string) (*mockclient.Client, protocol.HelloAck) {
@@ -259,5 +265,32 @@ func TestBadFloatRejected(t *testing.T) {
 	b[4], b[5], b[6], b[7] = 0, 0, 0xc0, 0x7f // NaN in pos_x
 	if err := st.Unmarshal(b); err == nil {
 		t.Fatal("NaN accepted")
+	}
+}
+
+func TestPasswordChangeAppliesToNewJoins(t *testing.T) {
+	srv, addr := startServerWith(t, Config{Password: "old"})
+	tryJoin := func(pw string) uint8 {
+		c, err := mockclient.Dial(addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		ack, err := c.Hello(protocol.HelloReq{RoomCode: "PW", Appearance: protocol.Appearance{Name: "Rahul"}, InitialZone: 1, Password: pw}, wait)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ack.Status
+	}
+	if st := tryJoin(""); st != protocol.StatusBadPassword {
+		t.Fatalf("empty password: %d", st)
+	}
+	srv.SetPassword("")
+	if st := tryJoin(""); st != protocol.StatusOK {
+		t.Fatalf("after clearing: %d", st)
+	}
+	srv.SetPassword("new")
+	if st := tryJoin("old"); st != protocol.StatusBadPassword {
+		t.Fatalf("old password still works: %d", st)
 	}
 }

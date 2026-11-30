@@ -81,10 +81,11 @@ const (
 )
 
 type Server struct {
-	cfg    Config
-	events chan event
-	start  time.Time
-	conns  atomic.Int32
+	password atomic.Pointer[string] // set by SetPassword; overrides cfg.Password
+	cfg      Config
+	events   chan event
+	start    time.Time
+	conns    atomic.Int32
 
 	// hub-owned state
 	clients      map[*client]struct{}
@@ -173,6 +174,18 @@ func New(cfg Config) (*Server, error) {
 }
 
 func (s *Server) logf(format string, args ...any) { s.cfg.Logger.Printf(format, args...) }
+
+// Password is the password new connections must send ("" = none).
+func (s *Server) Password() string {
+	if p := s.password.Load(); p != nil {
+		return *p
+	}
+	return s.cfg.Password
+}
+
+// SetPassword changes the password for new connections while the server runs.
+// Players already in are not affected.
+func (s *Server) SetPassword(pw string) { s.password.Store(&pw) }
 func (s *Server) vlogf(format string, args ...any) {
 	if s.cfg.Verbose {
 		s.cfg.Logger.Printf(format, args...)
@@ -449,7 +462,7 @@ func (s *Server) onHello(c *client, p []byte) {
 		ack(status)
 		s.remove(c, protocol.LeaveDisconnect, why)
 	}
-	if s.cfg.Password != "" && subtle.ConstantTimeCompare([]byte(m.Password), []byte(s.cfg.Password)) != 1 {
+	if pw := s.Password(); pw != "" && subtle.ConstantTimeCompare([]byte(m.Password), []byte(pw)) != 1 {
 		fail(protocol.StatusBadPassword, "wrong password")
 		return
 	}
