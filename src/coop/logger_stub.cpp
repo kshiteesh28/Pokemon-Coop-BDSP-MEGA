@@ -15,7 +15,7 @@ void Logger::log(const char* fmt, va_list args) {
     for (char* c = buf; *c; c++) {
         if (*c == '\n' && c[1] == 0) *c = 0;
     }
-    coop::Log("[overlay] %s", buf);
+    coop::Trace("[coop overlay] %s", buf);  // no SD card access from the render thread
 }
 
 void Logger::log(const char* fmt, ...) {

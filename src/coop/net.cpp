@@ -544,6 +544,7 @@ void writeStatus(const LocalState& st, bool fresh) {
 void sendThreadMain(void*) {
     Log("Co-op client started");
     while (!LoadSettings(gSettings)) {
+        FlushLog();
         setError("%s", "waiting for sd:/config/pokemon-coop.ini (press PLAY in the app)");
         WriteStatusFile("state: waiting for settings\nnote: press PLAY in the Pokemon Co-op app so it writes sd:/config/pokemon-coop.ini\n");
         svcSleepThread(5000 * kMs);
@@ -557,6 +558,7 @@ void sendThreadMain(void*) {
 
     for (;; tick++) {
         svcSleepThread(50 * kMs);  // 20 Hz
+        if (tick % 10 == 0) FlushLog();
         if (!hooked && tick % 10 == 0) hooked = TryInstallFieldHook();
 
         LocalState st = GetLocalState();
@@ -786,9 +788,12 @@ int GetRemotePlayers(RemotePlayer* out, int max) {
 void StartNetwork() {
     if (gStarted) return;
     gStarted = true;
+    Trace("[coop] game started networking: starting co-op");
     ChatInit();
     InstallDuoHooks();
+    Trace("[coop] solo/duo hook installed");
     InstallSyncHooks();
+    Trace("[coop] battle sync hooks installed");
     nn::os::InitializeMutex(&gSendMutex, false, 0);
     nn::os::InitializeMutex(&gRemoteMutex, false, 0);
     // Priority 44: below the game's main and render threads.
@@ -800,6 +805,7 @@ void StartNetwork() {
         nn::os::SetThreadNamePointer(&gRecvThread, "coop-recv");
         nn::os::StartThread(&gRecvThread);
     }
+    Trace("[coop] network threads started");
 }
 
 }  // namespace coop

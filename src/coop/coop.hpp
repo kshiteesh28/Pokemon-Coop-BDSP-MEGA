@@ -184,6 +184,8 @@ void StartNetwork();
 
 // Small text log + status file under sd:/config/ for debugging (log.cpp).
 void Log(const char* fmt, ...);
+void Trace(const char* fmt, ...);  // Ryujinx log only, no SD card (safe anywhere)
+void FlushLog();                   // network thread: write the log file
 void WriteStatusFile(const char* text);
 
 }  // namespace coop
