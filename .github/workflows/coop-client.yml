@@ -40,3 +40,21 @@ jobs:
           name: CoopClient-Ryujinx
           path: package/CoopClient/
           if-no-files-found: error
+      # Same module without the on-screen chat/prompt overlay, for checking
+      # whether the overlay is what stops a game from starting.
+      - name: Build subsdk3 without the overlay
+        run: |
+          cmake -S . -B build-nooverlay -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain.cmake \
+            -DCMAKE_CXX_FLAGS="-fpermissive -fPIC -DCOOP_NO_OVERLAY"
+          cmake --build build-nooverlay --target CoopClient_Diamond_nso -j 2
+          python3 scripts/verify_nso.py build-nooverlay/CoopClient_Diamond_out/subsdk3
+          mkdir -p package/CoopClientNoOverlay/exefs
+          cp build-nooverlay/CoopClient_Diamond_out/subsdk3 package/CoopClientNoOverlay/exefs/subsdk3
+      - name: Upload Ryujinx mod (no overlay)
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoopClient-NoOverlay-Ryujinx
+          path: package/CoopClientNoOverlay/
+          if-no-files-found: error
