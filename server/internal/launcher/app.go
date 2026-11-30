@@ -387,11 +387,17 @@ func (a *App) Handler() http.Handler {
 		a.mu.Lock()
 		c.Ryujinx, c.Game = a.cfg.Ryujinx, a.cfg.Game // set by the Play panel, not this form
 		pwChanged := a.host != nil && a.cfg.Password != c.Password
+		host := a.host
 		a.cfg = c
 		a.mu.Unlock()
 		a.logf("Settings saved")
-		if pwChanged {
-			a.logf("Restart the server for the new password to apply")
+		if pwChanged && host != nil {
+			host.srv.SetPassword(c.Password) // applies to everyone who joins from now on
+			if c.Password == "" {
+				a.logf("Your server no longer needs a password")
+			} else {
+				a.logf("Your server's password changed: friends joining now need the new one")
+			}
 		}
 		return ok, nil
 	})

@@ -91,7 +91,7 @@ type LegendView struct {
 
 var helloStatus = map[uint8]string{
 	protocol.StatusRoomFull:    "That room is full (4 players max).",
-	protocol.StatusBadPassword: "Wrong password.",
+	protocol.StatusBadPassword: "Wrong password. The host's app shows its password in their Settings (Password box); type exactly the same here, or ask them to clear it.",
 	protocol.StatusBadVersion:  "The server is a different version. Update both sides.",
 	protocol.StatusServerFull:  "The server has too many rooms open.",
 	protocol.StatusBadRoomCode: "Room codes can only use letters, numbers, - and _.",
