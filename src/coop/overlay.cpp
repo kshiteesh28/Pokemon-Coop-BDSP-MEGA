@@ -76,7 +76,7 @@ bool initImGui() {
     ImguiNvnBackend::InitBackend(info);
     ImGui::GetIO().MouseDrawCursor = false;
     nn::hid::InitializeKeyboard();
-    Log("In-game chat overlay ready");
+    Trace("[coop] in-game chat overlay ready");
     return true;
 }
 
@@ -92,6 +92,11 @@ void setSamplerPool(nvn::CommandBuffer* cmdBuf, const nvn::SamplerPool* pool) {
 }
 
 void presentTexture(nvn::Queue* queue, nvn::Window* window, int texIndex) {
+    static bool first = true;
+    if (first) {
+        first = false;
+        Trace("[coop] first frame presented (overlay %s)", gReady ? "on" : "off");
+    }
     if (gReady) {
         frame();
         // Put back the game's texture/sampler pools after our draw.
@@ -136,6 +141,7 @@ NVNboolean cmdBufInit(nvn::CommandBuffer* buffer, nvn::Device* device) {
     gCmdBuf = buffer;
     if (!gTriedInit && gDevice && gQueue) {
         gTriedInit = true;
+        Trace("[coop] graphics ready, starting overlay");
         gReady = initImGui();
     }
     return result;
@@ -181,6 +187,7 @@ nvn::GenericFuncPtrFunc getProc(nvn::Device* device, const char* name) {
 HOOK_DEFINE_TRAMPOLINE(NvnBootstrap) {
     static void* Callback(const char* name) {
         void* result = Orig(name);
+        Trace("[coop] nvnBootstrapLoader(%s)", name);
         if (!strcmp(name, "nvnDeviceInitialize")) {
             gOrigDeviceInit = (nvn::DeviceInitializeFunc)result;
             return (void*)&deviceInit;
@@ -484,7 +491,11 @@ bool installIfPresent(const char* symbol) {
 }  // namespace
 
 void InstallOverlayHooks() {
-    if (!installIfPresent<NvnBootstrap>("nvnBootstrapLoader")) return;  // no overlay, everything else still works
+    if (!installIfPresent<NvnBootstrap>("nvnBootstrapLoader")) {
+        Trace("[coop] no nvnBootstrapLoader: overlay off");
+        return;  // no overlay, everything else still works
+    }
+    Trace("[coop] overlay graphics hook installed");
     installIfPresent<BlockFullKeyState>("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_16NpadFullKeyStateEiRKj");
     installIfPresent<BlockHandheldState>("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_17NpadHandheldStateEiRKj");
     installIfPresent<BlockJoyDualState>("_ZN2nn3hid6detail13GetNpadStatesEPiPNS0_16NpadJoyDualStateEiRKj");

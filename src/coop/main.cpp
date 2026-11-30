@@ -39,10 +39,15 @@ static bool installIfPresent(const char* symbol) {
 
 extern "C" void exl_main(void*, void*) {
     exl::hook::Initialize();
+    coop::Trace("[coop] subsdk3 loaded");
     installIfPresent<SocketInitWithConfig>("_ZN2nn6socket10InitializeERKNS0_6ConfigE");
     installIfPresent<SocketInitWithPool>("_ZN2nn6socket10InitializeEPvmmi");
+#ifndef COOP_NO_OVERLAY
     // The chat overlay has to catch the graphics setup, which happens early in nnMain.
     coop::InstallOverlayHooks();
+#else
+    coop::Trace("[coop] built without the in-game overlay");
+#endif
 }
 
 extern "C" NORETURN void exl_exception_entry() {
