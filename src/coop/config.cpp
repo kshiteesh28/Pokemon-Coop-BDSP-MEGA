@@ -11,6 +11,7 @@
 
 #include "nn/result.h"
 #include "nn/fs.h"
+#include "nx/kernel/svc.h"
 
 #include "coop.hpp"
 
@@ -27,15 +28,23 @@ void trim(char* s) {
 
 const char* gRoot = nullptr;
 
+// Only the network thread calls this. Luminescent mounts the SD card as "sd"
+// while the game starts; give it time, then mount our own if it never shows up.
 const char* sdRoot() {
     if (gRoot) return gRoot;
     nn::fs::DirectoryEntryType type;
-    if (nn::Result(nn::fs::GetEntryType(&type, "sd:/")).isSuccess()) {
-        gRoot = "sd:";
-    } else {
-        nn::fs::MountSdCardForDebug("coopsd");
-        gRoot = "coopsd:";
+    for (int i = 0; i < 40; i++) {  // up to ~20 s
+        if (nn::Result(nn::fs::GetEntryType(&type, "sd:/")).isSuccess()) {
+            gRoot = "sd:";
+            Trace("[coop] using the game's sd: mount");
+            return gRoot;
+        }
+        svcSleepThread(500 * 1000000ull);
     }
+    Trace("[coop] no sd: mount after 20 s, mounting our own");
+    nn::Result r = nn::fs::MountSdCardForDebug("coopsd");
+    Trace("[coop] MountSdCardForDebug -> 0x%x", r.value);
+    gRoot = "coopsd:";
     return gRoot;
 }
 
