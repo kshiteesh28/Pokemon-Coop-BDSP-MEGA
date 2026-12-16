@@ -57,8 +57,10 @@
 #include "externals/UnityEngine/Transform.h"
 #include "externals/UnityEngine/UI/Image.h"
 #include "externals/XLSXContent/ItemTable.h"
+#include "externals/ZukanWork.h"
 
 #include "mega_registry.hpp"
+#include "new_world_flags.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -1400,6 +1402,7 @@ HOOK_DEFINE_TRAMPOLINE(ItemData$$GetParam) {
         if (!mega::gItemTablePatched.load(std::memory_order_acquire)) {
             mega::patchItemTableInMemory();
         }
+        newworld::syncRetroactiveFlagsIfNeeded();
         if (mega::gAnyMegaActiveInBattle && mega::isBattleEnded()) {
             mega::revertMegaFormInParty();
         }
@@ -2252,12 +2255,21 @@ HOOK_DEFINE_TRAMPOLINE(CalcActionPriority$$Execute) {
     }
 };
 
+HOOK_DEFINE_TRAMPOLINE(ZukanWork$$SetPoke) {
+    static void Callback(uint32_t monsno, DPData::GET_STATUS get, Pml::Sex sex, int32_t form, bool color,
+                         const void* methodInfo) {
+        Orig(monsno, get, sex, form, color, methodInfo);
+        newworld::onPokemonCaught(monsno, get);
+    }
+};
+
 HOOK_DEFINE_TRAMPOLINE(SetupBattleWild) {
     static void Callback(Dpr::Battle::Logic::BATTLE_SETUP_PARAM::Object* battleSetupParam,
                          Pml::PokeParty::Object* iPtrEnemyParty, int32_t arenaID, int32_t mapAttrib, int32_t weatherType,
                          bool isSwim, bool isFishing, int32_t partnerID, bool isCaptureDemo, int32_t safariBallNum,
                          bool isSymbol, bool isMitu, System::String::Object* overlapBgm, int32_t overlapSetupEffectId,
                          bool isCantUseBall, const void* methodInfo) {
+        newworld::syncRetroactiveFlagsIfNeeded();
         mega::revertMegaFormInParty();
         mega::gIsTrainerBattle = false;
         const bool isSafari = (battleSetupParam != nullptr &&
@@ -2277,6 +2289,7 @@ HOOK_DEFINE_TRAMPOLINE(SetupBattleTrainer) {
         if (!mega::gItemTablePatched.load(std::memory_order_acquire)) {
             mega::patchItemTableInMemory();
         }
+        newworld::syncRetroactiveFlagsIfNeeded();
         mega::revertMegaFormInParty();
         mega::gIsTrainerBattle = true;
         mega::gMegaBattleAllowed = !(rule == static_cast<int32_t>(Dpr::Battle::Logic::BtlRule::BTL_RULE_SAFARI) ||
@@ -2314,6 +2327,7 @@ void installSharedPostInitHooks() {
     BUIWazaList$$Initialize::InstallAtOffset(0x01d2b800);
     BUIWazaList$$OnShow::InstallAtOffset(0x01d2cb70);
     BUIWazaList$$OnUpdate::InstallAtOffset(0x01d2c490);
+    ZukanWork$$SetPoke::InstallAtOffset(0x017dbce0);
     SetupBattleWild::InstallAtOffset(0x02c3abc0);
     SetupBattleTrainer::InstallAtOffset(0x02c3b800);
 }
