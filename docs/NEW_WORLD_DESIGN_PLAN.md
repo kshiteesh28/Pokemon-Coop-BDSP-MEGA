@@ -6,18 +6,18 @@
 
 ## 1. Save Flags & C++ Capture Hook
 
-BDSP persists `FlagWork` flags up to `FLAG_END_SAVE_SIZE = 4000`. The highest Luminescent Platinum flag currently defined in `src/mod/externals/FlagWork_Enums.h` is `FLAG_CYRUS_SPEAR_PILLAR = 2770`. Reserve **`2800–2818`** as a contiguous, persistent block:
+BDSP persists `FlagWork` flags up to `FLAG_END_SAVE_SIZE = 4000`. The highest Luminescent Platinum flag currently defined in `src/mod/externals/FlagWork_Enums.h` is `FLAG_CYRUS_SPEAR_PILLAR = 2770`. Reserve **`3500–3518`** as a contiguous, persistent block:
 
 | Flag Range | Enum Names | Purpose |
 | :--- | :--- | :--- |
-| `2800–2805` | `FLAG_CAUGHT_ARTICUNO`, `FLAG_CAUGHT_ZAPDOS`, `FLAG_CAUGHT_MOLTRES`, `FLAG_CAUGHT_RAIKOU`, `FLAG_CAUGHT_ENTEI`, `FLAG_CAUGHT_SUICUNE` | Set permanently when the player catches the corresponding Legendary (`MonsNo`: `144, 145, 146, 243, 244, 245`). |
-| `2806–2811` | `FLAG_BRIEFED_ARTICUNO` .. `FLAG_BRIEFED_SUICUNE` | Tracks which Legendaries Professor Rowan has already briefed the player on so newly caught Legendaries trigger only their new briefing lines. |
-| `2812` | `FLAG_ROWAN_NEW_WORLD_CALLED` | Marks the Twinleaf doorstep summon as seen (also set if the player talks to Rowan directly in an already-cleared save). |
-| `2813–2818` | `FLAG_LEARNED_TRAVEL_ARTICUNO` .. `FLAG_LEARNED_TRAVEL_SUICUNE` | Distinguishes first-time Guide NPC lesson from repeat quick-travel confirmation. |
+| `3500–3505` | `FLAG_CAUGHT_ARTICUNO`, `FLAG_CAUGHT_ZAPDOS`, `FLAG_CAUGHT_MOLTRES`, `FLAG_CAUGHT_RAIKOU`, `FLAG_CAUGHT_ENTEI`, `FLAG_CAUGHT_SUICUNE` | Set permanently when the player catches the corresponding Legendary (`MonsNo`: `144, 145, 146, 243, 244, 245`). |
+| `3506–3511` | `FLAG_BRIEFED_ARTICUNO` .. `FLAG_BRIEFED_SUICUNE` | Tracks which Legendaries Professor Rowan has already briefed the player on so newly caught Legendaries trigger only their new briefing lines. |
+| `3512` | `FLAG_ROWAN_NEW_WORLD_CALLED` | Marks the Twinleaf doorstep summon as seen (also set if the player talks to Rowan directly in an already-cleared save). |
+| `3513–3518` | `FLAG_LEARNED_TRAVEL_ARTICUNO` .. `FLAG_LEARNED_TRAVEL_SUICUNE` | Distinguishes first-time Guide NPC lesson from repeat quick-travel confirmation. |
 
 ### C++ Hook Design
 - **Live Capture Hook (`src/mod/features/dex_form_flags.cpp`)**: `ZukanWork$$SetPoke` (`0x017dbce0`) is already hooked and receives `(monsno, get, sex, form, color)` on capture. When `get == DPData::GET_STATUS::GET` and `monsno` is in `{144, 145, 146, 243, 244, 245}`, set the corresponding `FLAG_CAUGHT_*` via `FlagWork::SetFlag(flag, true)`.
-- **Retroactive Sync for Existing Saves**: Add a lightweight sync helper (invoked safely after save load / on entering `T02R0101`) that inspects `ZukanWork::IsGet` or the player's party/PC for those 6 species and backfills `2800–2805`.
+- **Retroactive Sync for Existing Saves**: Add a lightweight sync helper (invoked safely after save load / on entering `T02R0101`) that inspects `ZukanWork::IsGet` or the player's party/PC for those 6 species and backfills `3500–3505`.
 - **Feature Registration**: Register any standalone helper in `CallFeatureHooks()` (`src/mod/features/main.cpp`) and `rom:/Data/ExtraData/Features/features.json` (or invoke directly from `dex_form_flags.cpp` to avoid a separate toggle).
 
 ---
@@ -28,15 +28,15 @@ Both fresh-clear and already-cleared saves route cleanly into Rowan's Lab (`Plac
 
 1. **Fresh League Completion (Twinleaf Doorstep Trigger)**
    - Add a trigger box in Twinleaf's outdoor overworld block (`StopData_A*` outside the player's house `T01R0101`).
-   - **Condition**: `_SYS_FLAG_GAME_CLEAR_GET` (`SYS_FLAG_GAME_CLEAR = 5`) is true, `FLAG_ROWAN_NEW_WORLD_CALLED (2812)` is false, and at least one of `2800–2805` is true.
-   - **Behavior**: Rowan (or an Aide) intercepts the player outside their house, mentions energy resonating with their Legendary, asks them to meet in Sandgem Town Lab, and immediately sets `FLAG_ROWAN_NEW_WORLD_CALLED (2812)`.
+   - **Condition**: `_SYS_FLAG_GAME_CLEAR_GET` (`SYS_FLAG_GAME_CLEAR = 5`) is true, `FLAG_ROWAN_NEW_WORLD_CALLED (3512)` is false, and at least one of `3500–3505` is true.
+   - **Behavior**: Rowan (or an Aide) intercepts the player outside their house, mentions energy resonating with their Legendary, asks them to meet in Sandgem Town Lab, and immediately sets `FLAG_ROWAN_NEW_WORLD_CALLED (3512)`.
 2. **Already-Completed League Saves (Direct Lab Talk)**
    - Extend Professor Rowan's main talk script in `PlaceData_T02R0101` (`ev_script` for `t02r0101`).
-   - **Condition**: `_SYS_FLAG_GAME_CLEAR_GET` is true and at least one `FLAG_CAUGHT_* (2800–2805)` is true while its paired `FLAG_BRIEFED_* (2806–2811)` is false.
-   - Talking to Rowan also sets `FLAG_ROWAN_NEW_WORLD_CALLED (2812)` so the Twinleaf doorstep scene never replays later.
+   - **Condition**: `_SYS_FLAG_GAME_CLEAR_GET` is true and at least one `FLAG_CAUGHT_* (3500–3505)` is true while its paired `FLAG_BRIEFED_* (3506–3511)` is false.
+   - Talking to Rowan also sets `FLAG_ROWAN_NEW_WORLD_CALLED (3512)` so the Twinleaf doorstep scene never replays later.
 3. **Personalized Dialogue Branching (Never Generic)**
-   - Rowan checks each of `2800–2805` individually in sequence.
-   - Only for Legendaries whose catch flag is set does Rowan deliver that Legendary's New World intro, Sinnoh departure location, and Guide NPC name, then sets the corresponding `FLAG_BRIEFED_*` (`2806–2811`).
+   - Rowan checks each of `3500–3505` individually in sequence.
+   - Only for Legendaries whose catch flag is set does Rowan deliver that Legendary's New World intro, Sinnoh departure location, and Guide NPC name, then sets the corresponding `FLAG_BRIEFED_*` (`3506–3511`).
    - On repeat visits with no newly caught Legendaries, Rowan gives a short reminder listing **only** the departure spot(s) for the player's caught Legendary/Legendaries.
 
 ---
@@ -85,7 +85,7 @@ Build the MVP as **one connected outdoor zone** (paired with `FLAG_ARRIVE_EXTRA_
 
 | Phase | Scope | Primary Files / Tools | Exit Criteria |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | Flags `2800–2818`, `ZukanWork$$SetPoke` hook, retroactive sync | `src/mod/externals/FlagWork_Enums.h`, `src/mod/features/dex_form_flags.cpp`, `src/mod/features/main.cpp` | Catching each Legendary sets only its flag; existing saves with PC/party Legendaries auto-sync. |
+| **Phase 1** | Flags `3500–3518`, `ZukanWork$$SetPoke` hook, retroactive sync | `src/mod/externals/FlagWork_Enums.h`, `src/mod/features/dex_form_flags.cpp`, `src/mod/features/main.cpp` | Catching each Legendary sets only its flag; existing saves with PC/party Legendaries auto-sync. |
 | **Phase 2** | Twinleaf doorstep trigger, personalized Rowan Lab script, 6 Guide NPCs | `romfs-delta/.../masterdatas` (`PlaceData_*`, `StopData_*`), `romfs-delta/.../ev_script`, C# patcher | Fresh & already-cleared saves work; Rowan names only caught Legendaries; Guides enforce party check. |
 | **Phase 3** | Reusable 3-beat departure/transit/arrival `ev_script` subroutine | `romfs-delta/.../ev_script`, camera/effect IDs | Smooth 3-beat animation for all 6 Legendaries with zero stuck cameras, leaked effects, or soft-locks. |
 | **Phase 4** | New World outdoor zone, Poké Center interior, `MapWarp`, `ZenmetuZone`, `FieldEncountTable`, `Dpr.bin` | Unity bundle, `scripts/patch_dpr_manifest.py`, `masterdatas` | All 6 landing points work, wild grass battles trigger cleanly, Poké Center heals & handles blackout, Return Guide returns to Sinnoh. |
@@ -110,8 +110,8 @@ Assume each phase failed in playtesting on Switch/Ryujinx. Below are the highest
 
 | Likely Failure Mode | Root Cause | Preventive Coding Guardrail | Pre-Flight Verification |
 | :--- | :--- | :--- | :--- |
-| **Twinleaf doorstep infinite loop / soft-lock** | `StopData_A*` trigger re-fires every frame or every time the player exits `T01R0101`, or collides with vanilla post-game Mom/Rival triggers. | Set `FLAG_ROWAN_NEW_WORLD_CALLED (2812) = true` **before** ending the script (and on any early exit), and gate on `SYS_FLAG_GAME_CLEAR && !2812 && any(2800..2805)`. | Step in and out of `T01R0101` twice after trigger; verify it fires exactly once and never blocks vanilla National Dex scenes. |
-| **Already-cleared save misses Rowan or replays Twinleaf** | Talking to Rowan doesn't set `2812`, or Rowan's script checks `2812` as a prerequisite instead of `SYS_FLAG_GAME_CLEAR`. | Make Rowan's Lab script depend **only** on `SYS_FLAG_GAME_CLEAR` + `FLAG_CAUGHT_*`, and have Rowan's script set `2812 = true` as a side effect. | Load an already-cleared save directly in Sandgem Lab → verify briefing triggers → fly to Twinleaf and step outside house → verify no duplicate summon. |
+| **Twinleaf doorstep infinite loop / soft-lock** | `StopData_A*` trigger re-fires every frame or every time the player exits `T01R0101`, or collides with vanilla post-game Mom/Rival triggers. | Set `FLAG_ROWAN_NEW_WORLD_CALLED (3512) = true` **before** ending the script (and on any early exit), and gate on `SYS_FLAG_GAME_CLEAR && !3512 && any(2800..2805)`. | Step in and out of `T01R0101` twice after trigger; verify it fires exactly once and never blocks vanilla National Dex scenes. |
+| **Already-cleared save misses Rowan or replays Twinleaf** | Talking to Rowan doesn't set `3512`, or Rowan's script checks `3512` as a prerequisite instead of `SYS_FLAG_GAME_CLEAR`. | Make Rowan's Lab script depend **only** on `SYS_FLAG_GAME_CLEAR` + `FLAG_CAUGHT_*`, and have Rowan's script set `3512 = true` as a side effect. | Load an already-cleared save directly in Sandgem Lab → verify briefing triggers → fly to Twinleaf and step outside house → verify no duplicate summon. |
 | **Blank dialogue boxes or Switch crash on custom text** | Missing/misspelled MSBT message label or mismatched label index between `ev_script` and message bundle. | Keep all new New World strings in one dedicated message table/prefix (`nw_rowan_*`, `nw_guide_*`) and validate every `_TALKMSG` / `_TALK_KEYWAIT` label against the compiled message bundle. | Automated script cross-checking 100% of referenced `ev_script` message labels against the patched message asset. |
 | **Party check off-by-one or accepts Eggs** | Loop checks `1..6` instead of `0..5` (missing lead slot or reading OOB), or doesn't skip Eggs. | Write one shared `ev_script` subroutine `sub_check_party_species(target_monsno)` looping `0..5` with `_TEMOTI_MONSNO` and skipping Egg slots; call it from all 6 Guides. | Test with the Legendary in slot 0, slot 5, in PC only, and alongside a second Legendary. |
 | **Guide NPC spawns inside water/trees or wrong overworld chunk** | Outdoor Sinnoh uses `PlaceData_A*` area blocks rather than per-route tables; guessing `(X, Z)` places NPCs on blocked tiles. | Inspect exact `PlaceData_A*` block ownership and `MapAttribute` walkability for all 6 coordinates via C# script before patching; sync `romfs-delta` → `romfs` atomically. | Automated coordinate dump verifying each Guide's tile and adjacent player interaction tile are walkable and unoccupied. |

@@ -150,7 +150,7 @@ inline bool isFlagWorkReady(const void** outBoolValuesPtr = nullptr) noexcept {
     return true;
 }
 
-// Idempotent, bounds-checked FlagWork write restricted strictly to New World flags (2800-2818).
+// Idempotent, bounds-checked FlagWork write restricted strictly to New World flags (3500-3518).
 inline bool safeSetNewWorldFlag(FlagWork_Flag flag) noexcept {
     if (!isNewWorldFlagInRange(flag)) {
         return false;
