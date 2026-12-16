@@ -38,11 +38,8 @@ inline void SetNewWorldLegendaryCatchFlagSafe(uint32_t monsno, DPData::GET_STATU
         boolValues->max_length <= static_cast<uint64_t>(FlagWork_Flag::FLAG_LEARNED_TRAVEL_SUICUNE)) {
         return;
     }
-    if (auto* fwClass = FlagWork::getClass(); fwClass != nullptr) {
-        fwClass->initIfNeeded();
-        if (!FlagWork::GetFlag(targetFlag)) {
-            FlagWork::SetFlag(targetFlag, true);
-        }
+    if (!FlagWork::GetFlag(targetFlag)) {
+        FlagWork::SetFlag(targetFlag, true);
     }
 }
 } // namespace

@@ -138,12 +138,6 @@ inline bool isFlagWorkReady(const void** outBoolValuesPtr = nullptr) noexcept {
         return false;
     }
 
-    auto* fwClass = FlagWork::getClass();
-    if (fwClass == nullptr) {
-        return false;
-    }
-    fwClass->initIfNeeded();
-
     if (outBoolValuesPtr != nullptr) {
         *outBoolValuesPtr = static_cast<const void*>(boolValues);
     }
