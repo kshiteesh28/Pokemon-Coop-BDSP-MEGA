@@ -740,6 +740,8 @@ internal static class Program
                 int idxCancelMsg = EnsureString(strList, "dp_scenario3%00_msg_newworld_guide_cancel");
                 int idxSe = EnsureString(strList, "S_FI012");
                 int idxWipeDiv = EnsureString(strList, "SCR_WIPE_DIV");
+                int idxD18Zone = EnsureString(strList, "D18");
+                int idxHero = EnsureString(strList, "HERO");
 
                 var mainSc = CreateOrReplaceScript(scripts, baseLbl);
                 var m = mainSc["Commands.Array"];
@@ -778,7 +780,12 @@ internal static class Program
                 pr.Children.Add(MakeCmd(pr, (0, 4), (1, FloatBits(18f)), (2, ScwkTemp0))); // _TIME_WAIT 18 frames
 
                 // === BEAT 3: Arrival at Species-Specific New World Entry Point + Radiant Fade-In ===
-                pr.Children.Add(MakeCmd(pr, (0, 286), (1, FloatBits(NewWorldZoneId)), (1, FloatBits(0f)), (1, FloatBits(g.LandX)), (1, FloatBits(g.LandY)), (1, FloatBits(g.LandDir)))); // _MAP_CHANGE_NONE_FADE
+                // BDSP 1.3.0 _MAP_CHANGE_NONE_FADE (286) requires 2 args: (string zoneCode, float locatorIndex)
+                pr.Children.Add(MakeCmd(pr, (0, 286), (5, idxD18Zone), (1, FloatBits(0f)))); // _MAP_CHANGE_NONE_FADE ("D18", 0)
+                // Position player at species-specific Flower Paradise rim while screen is white (y=5f matches vanilla ev_d18_legend_01)
+                pr.Children.Add(MakeCmd(pr, (0, 1062), (5, idxHero), (1, FloatBits(-g.LandX)), (1, FloatBits(5f)), (1, FloatBits(g.LandY)))); // _OBJ_POS_CHANGE_WORLD
+                float landYaw = g.LandDir switch { 0 => 0f, 1 => 180f, 2 => 270f, _ => 90f };
+                pr.Children.Add(MakeCmd(pr, (0, 506), (5, idxHero), (1, FloatBits(landYaw)))); // _SXY_DIR_CHANGE
                 pr.Children.Add(MakeCmd(pr, (0, 282), (5, idxWipeDiv), (1, FloatBits(6f)))); // _WHITE_IN
                 pr.Children.Add(MakeCmd(pr, (0, 784))); // _FADE_WAIT
                 pr.Children.Add(MakeCmd(pr, (0, 109), (5, idxSe))); // arrival chime
@@ -810,6 +817,7 @@ internal static class Program
                 int idxWipeDiv = EnsureString(strList, "SCR_WIPE_DIV");
                 int idxHealMe = EnsureString(strList, "M_FI002");
                 int idxSe = EnsureString(strList, "S_FI012");
+                int idxT02Zone = EnsureString(strList, "T02");
 
                 int idxNurse1 = EnsureString(strList, "dp_scenario3%00_msg_newworld_nurse_welcome");
                 int idxNurse2 = EnsureString(strList, "dp_scenario3%00_msg_newworld_nurse_done");
@@ -853,7 +861,8 @@ internal static class Program
                 rc.Children.Add(MakeCmd(rc, (0, 281), (5, idxWipeDiv), (1, FloatBits(6f)))); // _WHITE_OUT
                 rc.Children.Add(MakeCmd(rc, (0, 784)));
                 rc.Children.Add(MakeCmd(rc, (0, 4), (1, FloatBits(15f)), (2, ScwkTemp0)));
-                rc.Children.Add(MakeCmd(rc, (0, 286), (1, FloatBits(ReturnZoneId)), (1, FloatBits(0f)), (1, FloatBits(ReturnX)), (1, FloatBits(ReturnY)), (1, FloatBits(0f))));
+                // Verified vanilla Sandgem Town warp locator 2 (directly outside Professor Rowan's Lab)
+                rc.Children.Add(MakeCmd(rc, (0, 286), (5, idxT02Zone), (1, FloatBits(2f)))); // _MAP_CHANGE_NONE_FADE ("T02", 2)
                 rc.Children.Add(MakeCmd(rc, (0, 282), (5, idxWipeDiv), (1, FloatBits(6f)))); // _WHITE_IN
                 rc.Children.Add(MakeCmd(rc, (0, 784)));
                 rc.Children.Add(MakeCmd(rc, (0, 153)));
