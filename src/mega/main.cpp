@@ -1539,6 +1539,7 @@ HOOK_DEFINE_TRAMPOLINE(BTL_POKEPARAM$$GetValue) {
 
 HOOK_DEFINE_TRAMPOLINE(CoreParam$$GetTokuseiNo) {
     static uint16_t Callback(Pml::PokePara::CoreParam::Object* __this, const void* methodInfo) {
+        newworld::syncRetroactiveFlagsIfNeeded();
         if (mega::gAnyMegaActiveInBattle && mega::isBattleEnded()) {
             mega::revertMegaFormInParty();
         }
@@ -1882,6 +1883,7 @@ HOOK_DEFINE_TRAMPOLINE(MessageManager$$GetSimpleMessage) {
                                             System::String::Object* fileName,
                                             System::String::Object* label,
                                             const void* methodInfo) {
+        newworld::syncRetroactiveFlagsIfNeeded();
         if (const auto* pending = mega::peekPendingEvoMsg(); pending != nullptr && label != nullptr) {
             if (const auto* md = mega::findMegaByForm(pending->species, pending->form); md != nullptr) {
                 char msgBuf[192];

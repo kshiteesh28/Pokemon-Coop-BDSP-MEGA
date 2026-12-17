@@ -15,12 +15,13 @@ internal static class Program
     private const string DeltaDprDir = DeltaAssetDir + "/Dpr";
     private const string DeltaMsgPath = DeltaAssetDir + "/Message/english";
 
-    // Verified collision-free persistent FlagWork_Flag range (3500-3519)
+    // Verified collision-free persistent FlagWork_Flag range (3500-3520)
     private const int FlagCaughtBase = 3500;       // 3500..3505 (Articuno..Suicune)
     private const int FlagBriefedBase = 3506;      // 3506..3511 (Articuno..Suicune)
     private const int FlagRowanCalled = 3512;      // Twinleaf doorstep summon seen
     private const int FlagLearnedBase = 3513;      // 3513..3518 (Articuno..Suicune)
     private const int FlagRowanNpcHide = 3519;     // Hide flag for T01_NW_DOCTOR walk-in NPC
+    private const int FlagRowanNoneHint = 3520;    // One-time Sandgem Lab hint when 0/6 Legendaries caught
 
     // Verified free FlagWork_Work slot (< 500, unused across all ev_script & StopData)
     private const int WorkT01Trigger = 490;
@@ -607,11 +608,26 @@ internal static class Program
                     throw new InvalidOperationException("_TALK_OBJ_START not found in ev_t02r0101_doctor");
                 docCmds.Children.Insert(talkStartIdx + 1, MakeCmd(docCmds, (0, 28), (5, idxCheck)));
 
-                // ev_rowan_newworld_check: check Game Clear, then check if any caught Legendary is unbriefed
+                // ev_rowan_newworld_check: check Game Clear, sync party Legendaries directly into 3500..3505,
+                // then check if any caught Legendary is unbriefed
                 var chkSc = CreateOrReplaceScript(scripts, "ev_rowan_newworld_check");
                 var cCmds = chkSc["Commands.Array"];
                 cCmds.Children.Add(MakeCmd(cCmds, (0, 459), (2, ScwkTemp0))); // _SYS_FLAG_GAME_CLEAR_GET
                 cCmds.Children.Add(MakeCmd(cCmds, (0, 32), (2, ScwkTemp0), (5, idxEq), (1, FloatBits(0f)), (5, idxCheckEnd)));
+                // RomFS-native party sync: if any of the 6 Legendaries is in the active party, set its caught flag immediately
+                foreach (var g in Guides)
+                {
+                    string subPsync = $"ev_rowan_nw_psync_{g.Slug}";
+                    int idxPsync = EnsureString(strList, subPsync);
+                    cCmds.Children.Add(MakeCmd(cCmds, (0, 28), (5, idxPsync))); // _CALL
+
+                    var psSc = CreateOrReplaceScript(scripts, subPsync);
+                    var psCmds = psSc["Commands.Array"];
+                    psCmds.Children.Add(MakeCmd(psCmds, (0, 563), (2, ScwkAnswer), (1, FloatBits(g.MonsNo)))); // _TEMOTI_POKE_CHK
+                    psCmds.Children.Add(MakeCmd(psCmds, (0, 32), (2, ScwkAnswer), (5, idxEq), (1, FloatBits(0f)), (5, idxCheckEnd)));
+                    psCmds.Children.Add(MakeCmd(psCmds, (0, 41), (3, FlagCaughtBase + g.Index))); // _FLAG_SET
+                    psCmds.Children.Add(MakeCmd(psCmds, (0, 29))); // _RET
+                }
                 // Always zero ScwkTemp1 before scanning so stale temp work never triggers a false briefing
                 cCmds.Children.Add(MakeCmd(cCmds, (0, 60), (2, ScwkTemp1), (1, FloatBits(0f))));
                 // For each of 6 Legendaries: if CAUGHT is ON and BRIEFED is OFF -> jump to brief!
@@ -656,10 +672,12 @@ internal static class Program
                 raCmds.Children.Add(MakeCmd(raCmds, (0, 81))); // _TALK_CLOSE cleanly before returning
                 raCmds.Children.Add(MakeCmd(raCmds, (0, 29)));
 
-                // Post-League player who hasn't caught any of the 6 yet: 1-time hint if 3512 OFF, else return
+                // Post-League player who hasn't caught any of the 6 yet: 1-time hint using dedicated flag 3520
+                // (separate from FlagRowanCalled=3512 so Twinleaf's walk-in cutscene never silences Rowan's lab hint)
                 var noneSc = CreateOrReplaceScript(scripts, "ev_rowan_newworld_none");
                 var nCmds = noneSc["Commands.Array"];
-                nCmds.Children.Add(MakeCmd(nCmds, (0, 45), (3, FlagRowanCalled), (5, idxCheckEnd)));
+                nCmds.Children.Add(MakeCmd(nCmds, (0, 45), (3, FlagRowanNoneHint), (5, idxCheckEnd)));
+                nCmds.Children.Add(MakeCmd(nCmds, (0, 41), (3, FlagRowanNoneHint)));
                 nCmds.Children.Add(MakeCmd(nCmds, (0, 41), (3, FlagRowanCalled)));
                 nCmds.Children.Add(MakeCmd(nCmds, (0, 60), (2, WorkT01Trigger), (1, FloatBits(0f))));
                 nCmds.Children.Add(MakeCmd(nCmds, (0, 70), (5, idxNoneMsg)));
