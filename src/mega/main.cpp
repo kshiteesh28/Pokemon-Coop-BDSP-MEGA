@@ -482,11 +482,20 @@ inline void resetBattleMegaState() {
     gForceWeatherReload = false;
 }
 
-inline bool isBattleEnded() {
-    if (auto* cls = Dpr::Battle::View::BattleViewCore::getClass(); cls != nullptr) {
-        cls->initIfNeeded();
+inline Dpr::Battle::View::BattleViewCore::Object* safeGetBattleViewCore() noexcept {
+    auto* cls = Dpr::Battle::View::BattleViewCore::getClass();
+    if (cls == nullptr) {
+        return nullptr;
     }
-    return Dpr::Battle::View::BattleViewCore::get_Instance() == nullptr;
+    cls->initIfNeeded();
+    if (*Dpr::Battle::View::BattleViewCore::Method$BattleViewCore_get_Instance == nullptr) {
+        return nullptr;
+    }
+    return Dpr::Battle::View::BattleViewCore::get_Instance();
+}
+
+inline bool isBattleEnded() {
+    return safeGetBattleViewCore() == nullptr;
 }
 
 bool gInMegaRevert = false;
@@ -2023,12 +2032,7 @@ void installBattleWeatherHookIfReady() {
     if (gWeatherHookInstalled.load(std::memory_order_acquire)) {
         return;
     }
-    auto* bvCls = Dpr::Battle::View::BattleViewCore::getClass();
-    if (bvCls == nullptr) {
-        return;
-    }
-    bvCls->initIfNeeded();
-    auto* core = Dpr::Battle::View::BattleViewCore::get_Instance();
+    auto* core = safeGetBattleViewCore();
     if (core == nullptr || core->fields._ViewSystem_k__BackingField == nullptr) {
         return;
     }
@@ -2118,12 +2122,9 @@ HOOK_DEFINE_TRAMPOLINE(BUIWazaList$$OnUpdate) {
 
             if (Dpr::Battle::View::BtlvInput::GetPush(kToggleMask, true)) {
                 mega::gMegaArmed = !mega::gMegaArmed;
-                if (auto* bvCls = Dpr::Battle::View::BattleViewCore::getClass(); bvCls != nullptr) {
-                    bvCls->initIfNeeded();
-                    if (auto* core = Dpr::Battle::View::BattleViewCore::get_Instance();
-                        core != nullptr && core->fields._UISystem_k__BackingField != nullptr) {
-                        core->fields._UISystem_k__BackingField->PlaySe(mega::kSeUiSelect);
-                    }
+                if (auto* core = mega::safeGetBattleViewCore();
+                    core != nullptr && core->fields._UISystem_k__BackingField != nullptr) {
+                    core->fields._UISystem_k__BackingField->PlaySe(mega::kSeUiSelect);
                 }
             }
         }
@@ -2419,39 +2420,67 @@ HOOK_DEFINE_TRAMPOLINE(SetupBattleTrainer) {
 };
 
 namespace mega {
+// Detects an existing exlaunch 16-byte absolute jump stub (LDR X17, #8; BR X17; .quad ptr)
+// installed by subsdk1 (e.g. HOOK_DEFINE_REPLACE). Installing a TRAMPOLINE on top of it
+// forces __fix_instructions to decode the raw 8-byte pointer as ARM64 instructions, which
+// can read unmapped memory in __fix_loadlit or corrupt the trampoline.
+inline bool isAlreadyAbsoluteHooked(uintptr_t offset) noexcept {
+    const auto* insns = reinterpret_cast<const uint32_t*>(exl::util::modules::GetTargetOffset(offset));
+    if (insns == nullptr) {
+        return true;
+    }
+    constexpr uint32_t kAarch64Nop = 0xd503201fu;
+    constexpr uint32_t kLdrX17Lit8 = 0x58000051u;
+    constexpr uint32_t kBrX17      = 0xd61f0220u;
+    if (insns[0] == kLdrX17Lit8 && insns[1] == kBrX17) {
+        return true;
+    }
+    if (insns[0] == kAarch64Nop && insns[1] == kLdrX17Lit8 && insns[2] == kBrX17) {
+        return true;
+    }
+    return false;
+}
+
+template <typename Hook>
+inline void installTrampolineIfSafe(uintptr_t offset) noexcept {
+    if (!isAlreadyAbsoluteHooked(offset)) {
+        Hook::InstallAtOffset(offset);
+    }
+}
+
 void installSharedPostInitHooks() {
     if (gPostInitHooksInstalled.exchange(true, std::memory_order_acq_rel)) {
         return;
     }
 
-    // All hooks shared with Luminescent Platinum subsdk1 MUST install here so subsdk2 chains cleanly
-    // AFTER subsdk1's exl_main() finishes (preventing ARM64 16-byte trampoline stub collisions).
-    BTL_POKEPARAM$$GetValue::InstallAtOffset(0x01fdd010);
-    BTL_POKEPARAM$$GetPokeType::InstallAtOffset(0x01fdfa80);
-    BTL_POKEPARAM$$IsMatchType::InstallAtOffset(0x01fdfad0);
-    CoreParam$$GetTokuseiNo::InstallAtOffset(0x020488a0);
-    CoreParam$$GetType1::InstallAtOffset(0x0204a9f0);
-    CoreParam$$GetType2::InstallAtOffset(0x0204aaf0);
-    PersonalSystem$$GetPersonalData::InstallAtOffset(0x024a0ca0);
-    PersonalSystem$$LoadPersonalData::InstallAtOffset(0x024a0d50);
-    PersonalSystem$$LoadGrowTable::InstallAtOffset(0x024a1700);
-    PersonalSystem$$GetGrowTable::InstallAtOffset(0x024a1790);
-    PersonalSystem$$LoadEvolutionTable::InstallAtOffset(0x024a2240);
-    CalcTool$$GetTokuseiNo::InstallAtOffset(0x024ae1f0);
-    AudioInstance$$Play::InstallAtOffset(0x021273d0);
-    AudioManager$$PostEvent::InstallAtOffset(0x021eb100);
-    AudioManager$$PlaySe::InstallAtOffset(0x021eb8d0);
-    SubContents_Utils$$PlayVoice::InstallAtOffset(0x01864180);
-    SubContents_Utils$$GetPokemonAssetbundleName::InstallAtOffset(0x0186b360);
-    DataManager$$GetPokemonCatalog::InstallAtOffset(0x02cc76a0);
-    CheckUnbreakablePokeItem::InstallAtOffset(0x01d0d780);
-    MessageManager$$GetNameMessage::InstallAtOffset(0x0210ce50);
-    BUIWazaList$$Initialize::InstallAtOffset(0x01d2b800);
-    BUIWazaList$$OnShow::InstallAtOffset(0x01d2cb70);
-    BUIWazaList$$OnUpdate::InstallAtOffset(0x01d2c490);
-    ZukanWork$$SetPoke_Param::InstallAtOffset(0x017dc560);
-    SetupBattleWild::InstallAtOffset(0x02c3abc0);
-    SetupBattleTrainer::InstallAtOffset(0x02c3b800);
+    // All hooks shared with Luminescent Platinum subsdk1 MUST install here via installTrampolineIfSafe
+    // so subsdk2 never runs __fix_instructions over a subsdk1 16-byte LDR/BR/.quad stub.
+    installTrampolineIfSafe<BTL_POKEPARAM$$GetValue>(0x01fdd010);
+    installTrampolineIfSafe<BTL_POKEPARAM$$GetPokeType>(0x01fdfa80);
+    installTrampolineIfSafe<BTL_POKEPARAM$$IsMatchType>(0x01fdfad0);
+    installTrampolineIfSafe<CoreParam$$GetTokuseiNo>(0x020488a0);
+    installTrampolineIfSafe<CoreParam$$GetType1>(0x0204a9f0);
+    installTrampolineIfSafe<CoreParam$$GetType2>(0x0204aaf0);
+    installTrampolineIfSafe<PersonalSystem$$GetPersonalData>(0x024a0ca0);
+    installTrampolineIfSafe<PersonalSystem$$LoadPersonalData>(0x024a0d50);
+    installTrampolineIfSafe<PersonalSystem$$LoadGrowTable>(0x024a1700);
+    installTrampolineIfSafe<PersonalSystem$$GetGrowTable>(0x024a1790);
+    installTrampolineIfSafe<PersonalSystem$$LoadEvolutionTable>(0x024a2240);
+    installTrampolineIfSafe<CalcTool$$GetTokuseiNo>(0x024ae1f0);
+    installTrampolineIfSafe<AudioInstance$$Play>(0x021273d0);
+    installTrampolineIfSafe<AudioManager$$PostEvent>(0x021eb100);
+    installTrampolineIfSafe<AudioManager$$PlaySe>(0x021eb8d0);
+    installTrampolineIfSafe<SubContents_Utils$$PlayVoice>(0x01864180);
+    installTrampolineIfSafe<SubContents_Utils$$GetPokemonAssetbundleName>(0x0186b360);
+    installTrampolineIfSafe<DataManager$$GetPokemonCatalog>(0x02cc76a0);
+    installTrampolineIfSafe<CheckUnbreakablePokeItem>(0x01d0d780);
+    installTrampolineIfSafe<MessageManager$$GetNameMessage>(0x0210ce50);
+    installTrampolineIfSafe<BUIWazaList$$Initialize>(0x01d2b800);
+    installTrampolineIfSafe<BUIWazaList$$OnShow>(0x01d2cb70);
+    installTrampolineIfSafe<BUIWazaList$$OnUpdate>(0x01d2c490);
+    installTrampolineIfSafe<ZukanWork$$SetPoke_Param>(0x017dc560);
+    installTrampolineIfSafe<SetupBattleWild>(0x02c3abc0);
+    installTrampolineIfSafe<SetupBattleTrainer>(0x02c3b800);
 }
 } // namespace mega
 

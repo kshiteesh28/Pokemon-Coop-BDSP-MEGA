@@ -522,6 +522,8 @@ internal static class Program
                 var cCmds = chkSc["Commands.Array"];
                 cCmds.Children.Add(MakeCmd(cCmds, (0, 459), (2, ScwkTemp0))); // _SYS_FLAG_GAME_CLEAR_GET
                 cCmds.Children.Add(MakeCmd(cCmds, (0, 32), (2, ScwkTemp0), (5, idxEq), (1, FloatBits(0f)), (5, idxCheckEnd)));
+                // Always zero ScwkTemp1 before scanning so stale temp work never triggers a false briefing
+                cCmds.Children.Add(MakeCmd(cCmds, (0, 60), (2, ScwkTemp1), (1, FloatBits(0f))));
                 // For each of 6 Legendaries: if CAUGHT is ON and BRIEFED is OFF -> jump to brief!
                 foreach (var g in Guides)
                 {
@@ -772,6 +774,11 @@ internal static class Program
                 MakeTalkNpc("ev_d18_nw_researcher", idxResearcher);
                 MakeTalkNpc("ev_d18_nw_explorer", idxExplorer);
 
+                // Clean _END target if the player blacks out during a D18 wild battle (avoids _TALK_OBJ_END on unloaded map)
+                int idxWildLoseEnd = EnsureString(strList, "ev_d18_nw_wild_lose_end");
+                var loseEnd = CreateOrReplaceScript(scripts, "ev_d18_nw_wild_lose_end");
+                loseEnd["Commands.Array"].Children.Add(MakeCmd(loseEnd["Commands.Array"], (0, 3))); // _END
+
                 // 6 Repeatable Wild Overworld Pokémon Encounters
                 foreach (var w in NewWorldWildPokemon)
                 {
@@ -785,6 +792,8 @@ internal static class Program
                     wc.Children.Add(MakeCmd(wc, (0, 78)));
                     wc.Children.Add(MakeCmd(wc, (0, 81)));
                     wc.Children.Add(MakeCmd(wc, (0, 401), (1, FloatBits(w.MonsNo)), (1, FloatBits(w.Level)))); // _WILD_BTL_SET
+                    wc.Children.Add(MakeCmd(wc, (0, 346), (2, ScwkAnswer), (1, FloatBits(w.MonsNo)))); // _SEACRET_POKE_RETRY_CHECK
+                    wc.Children.Add(MakeCmd(wc, (0, 32), (2, ScwkAnswer), (5, idxEq), (1, FloatBits(0f)), (5, idxWildLoseEnd))); // blackout -> _END
                     wc.Children.Add(MakeCmd(wc, (0, 153))); // _TALK_OBJ_END
                     wc.Children.Add(MakeCmd(wc, (0, 3)));   // _END
                 }

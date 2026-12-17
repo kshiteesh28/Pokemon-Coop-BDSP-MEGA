@@ -3,6 +3,7 @@
 #include "externals/Dpr/Battle/Logic/BTL_POKEPARAM.h"
 #include "logger/logger.h"
 #include "romdata/romdata.h"
+#include "../../mega/mega_registry.hpp"
 
 HOOK_DEFINE_REPLACE(DecideFormNoFromHoldItem) {
     static bool Callback(int32_t monsno, uint32_t holdItemno, uint16_t *formno) {
@@ -35,6 +36,21 @@ HOOK_DEFINE_REPLACE(DecideFormNoFromHoldItem) {
 
 HOOK_DEFINE_REPLACE(CheckUnbreakablePokeItem) {
     static bool Callback(uint16_t monsno, uint16_t itemID) {
+        // Zero-allocation check for Mega Stones & Primal Orbs so subsdk2 does not need
+        // to install a trampoline over this HOOK_DEFINE_REPLACE at 0x01d0d780.
+        if (itemID != 0)
+        {
+            for (size_t idx = 0; idx < mega::kMegaRegistryCount; ++idx)
+            {
+                const auto& entry = mega::kMegaRegistry[idx];
+                if (entry.stoneItemId == itemID &&
+                    static_cast<uint16_t>(entry.species) == monsno)
+                {
+                    return true;
+                }
+            }
+        }
+
         auto unbreakableItems = GetUnbreakablePokeItems(monsno);
         for (auto i : unbreakableItems.items)
         {
