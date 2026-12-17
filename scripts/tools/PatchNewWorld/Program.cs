@@ -15,11 +15,12 @@ internal static class Program
     private const string DeltaDprDir = DeltaAssetDir + "/Dpr";
     private const string DeltaMsgPath = DeltaAssetDir + "/Message/english";
 
-    // Verified collision-free persistent FlagWork_Flag range (3500-3518)
+    // Verified collision-free persistent FlagWork_Flag range (3500-3519)
     private const int FlagCaughtBase = 3500;       // 3500..3505 (Articuno..Suicune)
     private const int FlagBriefedBase = 3506;      // 3506..3511 (Articuno..Suicune)
     private const int FlagRowanCalled = 3512;      // Twinleaf doorstep summon seen
     private const int FlagLearnedBase = 3513;      // 3513..3518 (Articuno..Suicune)
+    private const int FlagRowanNpcHide = 3519;     // Hide flag for T01_NW_DOCTOR walk-in NPC
 
     // Verified free FlagWork_Work slot (< 500, unused across all ev_script & StopData)
     private const int WorkT01Trigger = 490;
@@ -198,9 +199,9 @@ internal static class Program
     {
         var msgs = new Dictionary<string, string>
         {
-            // Twinleaf Town post-League doorstep summon
+            // Twinleaf Town post-League doorstep visit by Professor Rowan in person
             ["00_msg_newworld_t01_summon"] =
-                "Bzzzt... It's Professor Rowan! \"Congratulations on conquering the Pokémon League! Please come to my laboratory in Sandgem Town right away—I've discovered a passage to a New World tied to the Legendary Pokémon!\"",
+                "Ah, there you are! Congratulations on conquering the Pokémon League! Please come to my laboratory in Sandgem Town right away—I've discovered a passage to a New World tied to the Legendary Pokémon!",
 
             // Professor Rowan Sandgem Lab personalized briefing
             ["00_msg_newworld_rowan_intro"] =
@@ -250,6 +251,30 @@ internal static class Program
         return msgs;
     }
 
+    private static List<string> WrapDialogueLines(string text, int maxCharsPerLine = 44)
+    {
+        var lines = new List<string>();
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string cur = "";
+        foreach (var w in words)
+        {
+            if (cur.Length == 0)
+                cur = w;
+            else if (cur.Length + 1 + w.Length <= maxCharsPerLine)
+                cur += " " + w;
+            else
+            {
+                lines.Add(cur);
+                cur = w;
+            }
+        }
+        if (cur.Length > 0)
+            lines.Add(cur);
+        if (lines.Count == 0)
+            lines.Add(" ");
+        return lines;
+    }
+
     private static void PatchMessageEnglish(Dictionary<string, string> msgs)
     {
         var am = new AssetsManager();
@@ -265,7 +290,8 @@ internal static class Program
             var arr = bf["labelDataArray.Array"];
             arr.Children.RemoveAll(e => e["labelName"].AsString.StartsWith("00_msg_newworld_"));
 
-            var template = arr.Children.Last();
+            // Use entry[0] (standard 54pt maxWidth=1080 vanilla dialogue) as template
+            var template = arr.Children[0];
             foreach (var kv in msgs)
             {
                 int idx = arr.Children.Count;
@@ -273,11 +299,29 @@ internal static class Program
                 clone["labelIndex"].AsInt = idx;
                 clone["arrayIndex"].AsInt = idx;
                 clone["labelName"].AsString = kv.Key;
-                var words = clone["wordDataArray.Array"].Children;
-                words[0]["str"].AsString = kv.Value;
-                words[0]["strWidth"].AsFloat = kv.Value.Length * 12.0f;
-                for (int w = 1; w < words.Count; w++)
-                    words[w]["str"].AsString = "";
+                clone["styleInfo"]["styleIndex"].AsInt = 0;
+                clone["styleInfo"]["colorIndex"].AsInt = -1;
+                clone["styleInfo"]["fontSize"].AsInt = 54;
+                clone["styleInfo"]["maxWidth"].AsInt = 1080;
+                clone["styleInfo"]["controlID"].AsInt = 0;
+                clone["tagDataArray.Array"].Children.Clear();
+
+                var wordArr = clone["wordDataArray.Array"];
+                wordArr.Children.Clear();
+                var lines = WrapDialogueLines(kv.Value, 44);
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    var wd = ValueBuilder.DefaultValueFieldFromArrayTemplate(wordArr);
+                    bool isLast = (i == lines.Count - 1);
+                    // BDSP WordData: eventID=1 newline, eventID=3 page scroll, eventID=7 message end
+                    wd["patternID"].AsInt = isLast ? 0 : 7;
+                    wd["eventID"].AsInt = isLast ? 7 : ((i % 2 == 0) ? 1 : 3);
+                    wd["tagIndex"].AsInt = -1;
+                    wd["tagValue"].AsFloat = 0f;
+                    wd["str"].AsString = lines[i];
+                    wd["strWidth"].AsFloat = lines[i].Length * 13.5f;
+                    wordArr.Children.Add(wd);
+                }
                 arr.Children.Add(clone);
             }
 
@@ -289,7 +333,7 @@ internal static class Program
             throw new InvalidOperationException("english_dp_scenario3 not found in Message/english!");
 
         SaveBundleLz4(am, bun, inst.file, DeltaMsgPath);
-        Console.WriteLine($"Injected {msgs.Count} New World dialogue labels into Message/english.");
+        Console.WriteLine($"Injected {msgs.Count} New World dialogue labels into Message/english (54pt multi-page).");
     }
 
     private static AssetTypeValueField MakePlaceNpc(
@@ -338,6 +382,7 @@ internal static class Program
 
         var guidesByAsset = Guides.GroupBy(g => g.PlaceDataAsset).ToDictionary(g => g.Key, g => g.ToList());
         bool patchedStopT01 = false;
+        bool patchedRowanNpc = false;
         int placedGuides = 0;
         bool patchedD18 = false;
         bool patchedA08D18 = false;
@@ -347,18 +392,18 @@ internal static class Program
             var bf = am.GetBaseField(inst, info);
             string name = bf["m_Name"].AsString;
 
-            // 1. Twinleaf Town post-League doorstep trigger in StopData_A01
+            // 1. Twinleaf Town post-League doorstep trigger in StopData_A01 (exact tile outside player's front door)
             if (name == "StopData_A01")
             {
                 var arr = bf["Data.Array"];
                 arr.Children.RemoveAll(e => e["ID"].AsString == "SCRID_POS_T01_NEWWORLD");
                 var stop = ValueBuilder.DefaultValueFieldFromArrayTemplate(arr);
                 stop["ID"].AsString = "SCRID_POS_T01_NEWWORLD";
-                stop["Position.x"].AsFloat = 115f;
+                stop["Position.x"].AsFloat = 116f;
                 stop["Position.y"].AsFloat = 886f;
                 stop["HeightLayer"].AsInt = 1;
-                stop["Size.x"].AsFloat = 5f;
-                stop["Size.y"].AsFloat = 2f;
+                stop["Size.x"].AsFloat = 1f;
+                stop["Size.y"].AsFloat = 1f;
                 stop["ContactLabel"].AsString = "pos_t01_newworld_call";
                 stop["Param"].AsInt = 1;
                 stop["Work"].AsInt = WorkT01Trigger;
@@ -374,9 +419,20 @@ internal static class Program
 
             // Clean prior New World entries for idempotency
             int removed = pArr.Children.RemoveAll(e =>
+                e["ID"].AsString == "T01_NW_DOCTOR" ||
                 e["ID"].AsString.StartsWith("NW_GUIDE_") ||
                 e["ID"].AsString.StartsWith("D18_NW_"));
             bool dirty = removed > 0;
+
+            // 1b. Professor Rowan walk-in NPC in Twinleaf Town (PlaceData_A01, hidden via FlagRowanNpcHide)
+            if (name == "PlaceData_A01")
+            {
+                var rowanNpc = MakePlaceNpc(pArr, "T01_NW_DOCTOR", 422, 147, 112f, 880f, 1, "");
+                rowanNpc["Work"].AsInt = FlagRowanNpcHide;
+                pArr.Children.Add(rowanNpc);
+                patchedRowanNpc = true;
+                dirty = true;
+            }
 
             // 2. Place 6 Sinnoh Departure Guide NPCs
             if (guidesByAsset.TryGetValue(name, out var specs))
@@ -414,9 +470,9 @@ internal static class Program
             if (dirty) info.SetNewData(bf);
         }
 
-        if (!patchedStopT01 || placedGuides != Guides.Length || !patchedD18 || !patchedA08D18)
+        if (!patchedStopT01 || !patchedRowanNpc || placedGuides != Guides.Length || !patchedD18 || !patchedA08D18)
             throw new InvalidOperationException(
-                $"masterdatas patch incomplete: stopT01={patchedStopT01}, guides={placedGuides}/{Guides.Length}, d18={patchedD18}, a08={patchedA08D18}");
+                $"masterdatas patch incomplete: stopT01={patchedStopT01}, rowanNpc={patchedRowanNpc}, guides={placedGuides}/{Guides.Length}, d18={patchedD18}, a08={patchedA08D18}");
 
         SaveBundleLz4(am, bun, inst.file, mdPath);
         Console.WriteLine($"Patched masterdatas: Twinleaf trigger + {placedGuides} Guide NPCs + New World Hub (4 NPCs + {NewWorldWildPokemon.Length} wild Pokémon).");
@@ -440,13 +496,17 @@ internal static class Program
             var strList = bf["StrList.Array"];
             var scripts = bf["Scripts.Array"];
 
-            // 1. Twinleaf Town (t01): post-League doorstep arming + one-time Rowan summon
+            // 1. Twinleaf Town (t01): post-League doorstep arming + Professor Rowan in-person walk-in cutscene
             if (name == "t01")
             {
                 int idxArmSub = EnsureString(strList, "ev_t01_newworld_arm");
                 int idxArmSkip = EnsureString(strList, "ev_t01_newworld_arm_skip");
                 int idxEq = EnsureString(strList, "EQ");
-                int idxSe = EnsureString(strList, "S_FI012");
+                int idxAnotherOut = EnsureString(strList, "ev_another_out");
+                int idxAnotherOutEnd = EnsureString(strList, "ev_another_out_end");
+                int idxRowanObj = EnsureString(strList, "T01_NW_DOCTOR");
+                int idxAnmIn = EnsureString(strList, "anm_t01_nw_doctor_in");
+                int idxAnmOut = EnsureString(strList, "anm_t01_nw_doctor_out");
                 int idxSummonMsg = EnsureString(strList, "dp_scenario3%00_msg_newworld_t01_summon");
 
                 // Hook ev_t01_flag_change cleanly (idempotent: remove any prior call to ev_t01_newworld_arm)
@@ -461,28 +521,58 @@ internal static class Program
 
                 var armSc = CreateOrReplaceScript(scripts, "ev_t01_newworld_arm");
                 var aCmds = armSc["Commands.Array"];
-                aCmds.Children.Add(MakeCmd(aCmds, (0, 45), (3, FlagRowanCalled), (5, idxArmSkip))); // _IF_FLAGON_JUMP 3512 -> skip
-                aCmds.Children.Add(MakeCmd(aCmds, (0, 459), (2, ScwkTemp0)));                       // _SYS_FLAG_GAME_CLEAR_GET
+                aCmds.Children.Add(MakeCmd(aCmds, (0, 41), (3, FlagRowanNpcHide)));                  // keep T01_NW_DOCTOR hidden on map load
+                aCmds.Children.Add(MakeCmd(aCmds, (0, 45), (3, FlagRowanCalled), (5, idxArmSkip)));  // _IF_FLAGON_JUMP 3512 -> skip
+                aCmds.Children.Add(MakeCmd(aCmds, (0, 459), (2, ScwkTemp0)));                        // _SYS_FLAG_GAME_CLEAR_GET
                 aCmds.Children.Add(MakeCmd(aCmds, (0, 32), (2, ScwkTemp0), (5, idxEq), (1, FloatBits(0f)), (5, idxArmSkip)));
                 aCmds.Children.Add(MakeCmd(aCmds, (0, 60), (2, WorkT01Trigger), (1, FloatBits(1f)))); // arm trigger
-                aCmds.Children.Add(MakeCmd(aCmds, (0, 29)));                                        // _RET
+                aCmds.Children.Add(MakeCmd(aCmds, (0, 29)));                                         // _RET
 
                 var armSkip = CreateOrReplaceScript(scripts, "ev_t01_newworld_arm_skip");
                 var asCmds = armSkip["Commands.Array"];
                 asCmds.Children.Add(MakeCmd(asCmds, (0, 60), (2, WorkT01Trigger), (1, FloatBits(0f))));
                 asCmds.Children.Add(MakeCmd(asCmds, (0, 29)));
 
+                // Rowan walks from (112,880) down 7 to (112,887), spots player (!), walks right 4 to (116,887), faces UP
+                var anmIn = CreateOrReplaceScript(scripts, "anm_t01_nw_doctor_in");
+                var ai = anmIn["Commands.Array"];
+                ai.Children.Add(MakeCmd(ai, (0, 775), (1, FloatBits(4f))));                          // face DOWN
+                ai.Children.Add(MakeCmd(ai, (0, 769), (1, FloatBits(7f)), (1, FloatBits(8f))));      // walk DOWN 7
+                ai.Children.Add(MakeCmd(ai, (0, 774), (1, FloatBits(4f))));                          // face RIGHT
+                ai.Children.Add(MakeCmd(ai, (0, 783)));                                              // ! mark
+                ai.Children.Add(MakeCmd(ai, (0, 771), (1, FloatBits(4f)), (1, FloatBits(8f))));      // walk RIGHT 4
+                ai.Children.Add(MakeCmd(ai, (0, 773), (1, FloatBits(4f))));                          // face UP toward player
+                ai.Children.Add(MakeCmd(ai, (0, 777)));                                              // _ACMD_END
+
+                // Rowan walks left 4 back to (112,887) and north 9 off-screen
+                var anmOut = CreateOrReplaceScript(scripts, "anm_t01_nw_doctor_out");
+                var ao = anmOut["Commands.Array"];
+                ao.Children.Add(MakeCmd(ao, (0, 776), (1, FloatBits(4f))));                          // face LEFT
+                ao.Children.Add(MakeCmd(ao, (0, 770), (1, FloatBits(4f)), (1, FloatBits(8f))));      // walk LEFT 4
+                ao.Children.Add(MakeCmd(ao, (0, 773), (1, FloatBits(4f))));                          // face UP
+                ao.Children.Add(MakeCmd(ao, (0, 768), (1, FloatBits(9f)), (1, FloatBits(8f))));      // walk UP 9
+                ao.Children.Add(MakeCmd(ao, (0, 777)));                                              // _ACMD_END
+
                 var posSc = CreateOrReplaceScript(scripts, "pos_t01_newworld_call");
                 var pCmds = posSc["Commands.Array"];
-                pCmds.Children.Add(MakeCmd(pCmds, (0, 155)));                                       // _EVENT_START
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 155)));                                        // _EVENT_START
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 28), (5, idxAnotherOut)));                     // _CALL ev_another_out
                 pCmds.Children.Add(MakeCmd(pCmds, (0, 60), (2, WorkT01Trigger), (1, FloatBits(0f)))); // disarm immediately
-                pCmds.Children.Add(MakeCmd(pCmds, (0, 41), (3, FlagRowanCalled)));                  // set 3512 immediately (no loop!)
-                pCmds.Children.Add(MakeCmd(pCmds, (0, 109), (5, idxSe)));                           // _SE_PLAY
-                pCmds.Children.Add(MakeCmd(pCmds, (0, 70), (5, idxSummonMsg)));                     // _TALKMSG
-                pCmds.Children.Add(MakeCmd(pCmds, (0, 78)));                                        // _LAST_KEYWAIT
-                pCmds.Children.Add(MakeCmd(pCmds, (0, 81)));                                        // _TALK_CLOSE
-                pCmds.Children.Add(MakeCmd(pCmds, (0, 157)));                                       // _EVENT_END
-                pCmds.Children.Add(MakeCmd(pCmds, (0, 3)));                                         // _END
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 41), (3, FlagRowanCalled)));                   // set 3512 immediately (no loop!)
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 43), (3, FlagRowanNpcHide)));                  // _FLAG_RESET 3519
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 146), (5, idxRowanObj)));                      // _OBJ_ADD T01_NW_DOCTOR
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 136), (5, idxRowanObj), (5, idxAnmIn)));       // _OBJ_ANIME walk-in
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 140)));                                        // _OBJ_ANIME_WAIT
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 70), (5, idxSummonMsg)));                      // _TALKMSG
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 78)));                                         // _LAST_KEYWAIT
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 81)));                                         // _TALK_CLOSE
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 136), (5, idxRowanObj), (5, idxAnmOut)));      // _OBJ_ANIME walk-out
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 140)));                                        // _OBJ_ANIME_WAIT
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 147), (5, idxRowanObj)));                      // _OBJ_DEL T01_NW_DOCTOR
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 41), (3, FlagRowanNpcHide)));                  // _FLAG_SET 3519
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 28), (5, idxAnotherOutEnd)));                  // _CALL ev_another_out_end
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 157)));                                        // _EVENT_END
+                pCmds.Children.Add(MakeCmd(pCmds, (0, 3)));                                          // _END
 
                 info.SetNewData(bf);
                 patchedT01 = true;
