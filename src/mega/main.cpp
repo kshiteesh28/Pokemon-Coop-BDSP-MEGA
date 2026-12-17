@@ -2422,12 +2422,15 @@ HOOK_DEFINE_TRAMPOLINE(SetupBattleTrainer) {
 };
 
 namespace mega {
-// Detects an existing exlaunch 16-byte absolute jump stub (LDR X17, #8; BR X17; .quad ptr)
-// installed by subsdk1 (e.g. HOOK_DEFINE_REPLACE). Installing a TRAMPOLINE on top of it
-// forces __fix_instructions to decode the raw 8-byte pointer as ARM64 instructions, which
-// can read unmapped memory in __fix_loadlit or corrupt the trampoline.
-inline bool isAlreadyAbsoluteHooked(uintptr_t offset) noexcept {
-    const auto* insns = reinterpret_cast<const uint32_t*>(exl::util::modules::GetTargetOffset(offset));
+// Detects when installing a subsdk2 TRAMPOLINE at `offset` would corrupt an existing subsdk1 hook:
+//  1. Existing 16/20-byte absolute jump stub (LDR X17, #8; BR X17; .quad ptr): __fix_instructions
+//     would decode the raw 8-byte pointer as ARM64 instructions and crash.
+//  2. Existing 4-byte short branch (`B imm26`) when subsdk2's callback is >= 128 MB away:
+//     HookFuncImpl would emit a 16/20-byte stub overwriting offset+4, which subsdk1's trampoline
+//     jumps back to on Orig(), executing raw pointer bytes as instructions.
+inline bool isUnsafeToChainTrampoline(uintptr_t offset, uintptr_t callbackAddr) noexcept {
+    const uintptr_t targetAddr = exl::util::modules::GetTargetOffset(offset);
+    const auto* insns = reinterpret_cast<const uint32_t*>(targetAddr);
     if (insns == nullptr) {
         return true;
     }
@@ -2440,12 +2443,22 @@ inline bool isAlreadyAbsoluteHooked(uintptr_t offset) noexcept {
     if (insns[0] == kAarch64Nop && insns[1] == kLdrX17Lit8 && insns[2] == kBrX17) {
         return true;
     }
+    constexpr uint32_t kBranchMask = 0xfc000000u;
+    constexpr uint32_t kOpB        = 0x14000000u;
+    if ((insns[0] & kBranchMask) == kOpB) {
+        const int64_t diff = static_cast<int64_t>(callbackAddr) - static_cast<int64_t>(targetAddr);
+        const int64_t absInsnOffset = (diff < 0 ? -diff : diff) >> 2;
+        if (absInsnOffset >= (0x03ffffffLL >> 1)) {
+            return true;
+        }
+    }
     return false;
 }
 
 template <typename Hook>
 inline void installTrampolineIfSafe(uintptr_t offset) noexcept {
-    if (!isAlreadyAbsoluteHooked(offset)) {
+    const uintptr_t cbAddr = reinterpret_cast<uintptr_t>(&Hook::Callback);
+    if (!isUnsafeToChainTrampoline(offset, cbAddr)) {
         Hook::InstallAtOffset(offset);
     }
 }

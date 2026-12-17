@@ -115,7 +115,8 @@ inline std::atomic<bool> gFlagOpInProgress{false};
 inline std::atomic<const void*> gLastSyncedBoolValues{nullptr};
 
 // Verifies PlayerWork, FlagWork, loaded save state, and boolValues array bounds before any flag I/O.
-inline bool isFlagWorkReady(const void** outBoolValuesPtr = nullptr) noexcept {
+inline bool isFlagWorkReady(PlayerWork::Object** outPw = nullptr,
+                            const void** outBoolValuesPtr = nullptr) noexcept {
     auto* pwClass = PlayerWork::getClass();
     if (pwClass == nullptr) {
         return false;
@@ -142,6 +143,9 @@ inline bool isFlagWorkReady(const void** outBoolValuesPtr = nullptr) noexcept {
         return false;
     }
 
+    if (outPw != nullptr) {
+        *outPw = pw;
+    }
     if (outBoolValuesPtr != nullptr) {
         *outBoolValuesPtr = static_cast<const void*>(boolValues);
     }
@@ -183,8 +187,9 @@ inline void onPokemonCaught(uint32_t monsNo, DPData::GET_STATUS status) noexcept
 // Legendaries before installing this update (or received one via PC/party injection).
 // Re-runs automatically if a different save is loaded (detected via boolValues pointer change).
 inline void syncRetroactiveFlagsIfNeeded() noexcept {
+    PlayerWork::Object* pw = nullptr;
     const void* boolValuesPtr = nullptr;
-    if (!isFlagWorkReady(&boolValuesPtr) || boolValuesPtr == nullptr) {
+    if (!isFlagWorkReady(&pw, &boolValuesPtr) || pw == nullptr || boolValuesPtr == nullptr) {
         return;
     }
     if (gLastSyncedBoolValues.load(std::memory_order_acquire) == boolValuesPtr) {
@@ -199,10 +204,9 @@ inline void syncRetroactiveFlagsIfNeeded() noexcept {
         return;
     }
 
-    // Pass 1: Pokédex (ZUKAN_WORK::get_status) with explicit null and max_length bounds checks.
-    if (auto* zukan = PlayerWork::get_zukan();
-        zukan != nullptr && zukan->fields.get_status != nullptr) {
-        auto* getStatusArr = zukan->fields.get_status;
+    // Pass 1: Pokédex (read directly from validated _saveData.zukanData.get_status, zero ABI risk).
+    if (auto* getStatusArr = pw->fields._saveData.fields.zukanData.fields.get_status;
+        getStatusArr != nullptr) {
         const uint64_t statusLen = getStatusArr->max_length;
         for (const auto& spec : kNewWorldLegendaries) {
             const uint64_t idx = static_cast<uint64_t>(spec.monsNo - 1U);
@@ -214,8 +218,8 @@ inline void syncRetroactiveFlagsIfNeeded() noexcept {
         }
     }
 
-    // Pass 2: Active Party with explicit null, array-length, IsNull, and Egg checks.
-    if (auto* party = PlayerWork::get_playerParty();
+    // Pass 2: Active Party (read directly from validated pw->_playerParty) with null/bounds/Egg checks.
+    if (auto* party = pw->fields._playerParty;
         party != nullptr && party->fields.m_member != nullptr) {
         const uint32_t rawCount = party->fields.m_memberCount;
         const uint64_t arrLen = party->fields.m_member->max_length;
