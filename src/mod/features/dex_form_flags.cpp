@@ -29,6 +29,9 @@ inline void SetNewWorldLegendaryCatchFlagSafe(uint32_t monsno, DPData::GET_STATU
         case 245U: targetFlag = FlagWork_Flag::FLAG_CAUGHT_SUICUNE;  break;
         default: return;
     }
+    if (*PlayerWork::Method$PlayerWork_get_instance == nullptr) {
+        return;
+    }
     auto* pw = PlayerWork::get_instance();
     if (pw == nullptr || pw->fields._loadResult != PlayerWork::LoadResult::SUCCESS) {
         return;

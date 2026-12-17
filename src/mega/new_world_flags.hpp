@@ -122,6 +122,10 @@ inline bool isFlagWorkReady(const void** outBoolValuesPtr = nullptr) noexcept {
     }
     pwClass->initIfNeeded();
 
+    if (*PlayerWork::Method$PlayerWork_get_instance == nullptr) {
+        return false;
+    }
+
     auto* pw = PlayerWork::get_instance();
     if (pw == nullptr) {
         return false;

@@ -1480,7 +1480,6 @@ HOOK_DEFINE_TRAMPOLINE(ItemData$$GetParam) {
         if (!mega::gItemTablePatched.load(std::memory_order_acquire)) {
             mega::patchItemTableInMemory();
         }
-        newworld::syncRetroactiveFlagsIfNeeded();
         if (mega::gAnyMegaActiveInBattle && mega::isBattleEnded()) {
             mega::revertMegaFormInParty();
         }
@@ -2367,11 +2366,19 @@ HOOK_DEFINE_TRAMPOLINE(CalcActionPriority$$Execute) {
     }
 };
 
-HOOK_DEFINE_TRAMPOLINE(ZukanWork$$SetPoke) {
-    static void Callback(uint32_t monsno, DPData::GET_STATUS get, Pml::Sex sex, int32_t form, bool color,
-                         const void* methodInfo) {
-        Orig(monsno, get, sex, form, color, methodInfo);
-        newworld::onPokemonCaught(monsno, get);
+HOOK_DEFINE_TRAMPOLINE(ZukanWork$$SetPoke_Param) {
+    static void Callback(Pml::PokePara::PokemonParam::Object* mons, int32_t get, const void* methodInfo) {
+        Orig(mons, get, methodInfo);
+        if (mons != nullptr) {
+            auto* core = reinterpret_cast<Pml::PokePara::CoreParam::Object*>(mons);
+            if (!core->IsNull()) {
+                const int32_t monsNo = core->GetMonsNo();
+                if (monsNo > 0) {
+                    newworld::onPokemonCaught(static_cast<uint32_t>(monsNo),
+                                              static_cast<DPData::GET_STATUS>(get));
+                }
+            }
+        }
     }
 };
 
@@ -2442,7 +2449,7 @@ void installSharedPostInitHooks() {
     BUIWazaList$$Initialize::InstallAtOffset(0x01d2b800);
     BUIWazaList$$OnShow::InstallAtOffset(0x01d2cb70);
     BUIWazaList$$OnUpdate::InstallAtOffset(0x01d2c490);
-    ZukanWork$$SetPoke::InstallAtOffset(0x017dbce0);
+    ZukanWork$$SetPoke_Param::InstallAtOffset(0x017dc560);
     SetupBattleWild::InstallAtOffset(0x02c3abc0);
     SetupBattleTrainer::InstallAtOffset(0x02c3b800);
 }
