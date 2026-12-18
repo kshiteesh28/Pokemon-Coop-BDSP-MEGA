@@ -139,7 +139,15 @@ void WhereTick(int32_t myZone) {
             snprintf(e.place, sizeof(e.place), "%s", zoneName(zone));
         else
             snprintf(e.place, sizeof(e.place), "in the co-op app (game not started)");
+        e.status[0] = 0;
+        uint8_t state;
+        char text[32];
+        if (e.inGame && GetPlayerStatus(e.self ? MyPlayerId() : roster[i].pid, state, text, sizeof(text))) {
+            if (state == StateBattle) snprintf(e.status, sizeof(e.status), "in battle vs %s", text);
+            if (state == StateWatching) snprintf(e.status, sizeof(e.status), "watching %s", text);
+        }
     }
+    StatusCheckRoster(roster, n);
     nn::os::LockMutex(&gWhereMutex);
     memcpy(gWhere, list, sizeof(WhereEntry) * count);
     gWhereCount = count;
