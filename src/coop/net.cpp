@@ -666,7 +666,7 @@ void writeStatus(const LocalState& st, bool fresh) {
 }
 
 void sendThreadMain(void*) {
-    Log("Co-op client started");
+    Log("Co-op client started (co-op mod build %u)", static_cast<unsigned>(CoopBuild()));
     bool told = false;
     while (!LoadSettings(gSettings)) {
         FlushLog();
