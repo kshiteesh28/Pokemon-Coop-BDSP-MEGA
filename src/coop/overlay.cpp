@@ -544,6 +544,12 @@ void drawWhere(ImDrawList* dl) {
         ImU32 placeCol = !e.inGame ? rgba(170, 170, 170, 1) : (e.sameMap ? rgba(140, 240, 140, 1) : rgba(235, 235, 235, 1));
         snprintf(line, sizeof(line), "%s%s", e.place, e.sameMap ? "  (here)" : "");
         drawShadowText(dl, size, ImVec2(px, ly), placeCol, line, 1);
+        if (e.status[0]) {  // "in battle vs Roark" / "watching Aaroh", after the place
+            float placeW = ImGui::GetFont()->CalcTextSizeA(size, 1000, 0, line).x;
+            char st[64];
+            snprintf(st, sizeof(st), "- %s", e.status);
+            drawShadowText(dl, size, ImVec2(px + placeW + 10, ly), rgba(255, 190, 60, 1), st, 1);
+        }
     }
 }
 
