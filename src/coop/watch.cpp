@@ -243,6 +243,7 @@ void startBattle(void* generator, void* main, void* pokecon) {
         gB.announced = true;
     }
     Log("[watch] battle started against %s%s", gB.foe, gB.watchable ? " (watchable)" : "");
+    SetMyStatus(StateBattle, gB.foe);
 }
 
 // ---- streaming the battle itself, for watchers whose game replays it
