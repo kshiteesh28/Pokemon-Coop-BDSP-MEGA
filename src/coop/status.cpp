@@ -176,4 +176,23 @@ void StatusCheckRoster(const RosterEntry* roster, int n) {
     nn::os::UnlockMutex(&gMutex);
 }
 
+bool GetPlayerStatus(uint16_t pid, uint8_t& state, char* text, size_t cap) {
+    ensureMutex();
+    nn::os::LockMutex(&gMutex);
+    bool ok = false;
+    if (pid == MyPlayerId()) {
+        state = gMyState;
+        snprintf(text, cap, "%s", gMyText);
+        ok = true;
+    } else if (Other* o = findOther(pid, false)) {
+        if (o->haveStatus && NowMs() - o->lastMs < kStaleMs) {
+            state = o->state;
+            snprintf(text, cap, "%s", o->text);
+            ok = true;
+        }
+    }
+    nn::os::UnlockMutex(&gMutex);
+    return ok;
+}
+
 }  // namespace coop
