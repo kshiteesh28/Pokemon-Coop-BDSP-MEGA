@@ -154,4 +154,26 @@ void StatusReceive(uint16_t pid, const char* name, const uint8_t* b, size_t len)
     nn::os::UnlockMutex(&gMutex);
 }
 
+// Players in the room who've never sent a status are on a co-op mod from
+// before this existed. Called with the roster now and then (main thread).
+void StatusCheckRoster(const RosterEntry* roster, int n) {
+    ensureMutex();
+    uint64_t now = NowMs();
+    nn::os::LockMutex(&gMutex);
+    for (int i = 0; i < n; i++) {
+        if (roster[i].self || roster[i].zone < 0 || roster[i].pid == 0) continue;  // you, or only their app
+        Other* o = findOther(roster[i].pid, true);
+        snprintf(o->name, sizeof(o->name), "%s", roster[i].name);
+        if (o->lastMs == 0) o->lastMs = now;  // keep the slot from being reused right away
+        if (!o->haveStatus && !o->warned && now - o->firstSeenMs > kNoStatusWarnMs) {
+            o->warned = true;
+            char note[160];
+            snprintf(note, sizeof(note), "%s's co-op mod is older than yours: they should press Install / update mods.", o->name);
+            ChatPush("", note);
+            Log("[status] %s", note);
+        }
+    }
+    nn::os::UnlockMutex(&gMutex);
+}
+
 }  // namespace coop
