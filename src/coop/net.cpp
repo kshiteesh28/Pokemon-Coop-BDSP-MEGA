@@ -770,6 +770,7 @@ void sendThreadMain(void*) {
                 Log("Legendary #%d released for others", species);
             }
         }
+        StatusNetTick();  // your mod build and battle state, on change and every 10 s
         if (tick % 40 == 0) {  // keep-alive every 2 s, also while in menus/battles
             Writer w;
             w.put<uint32_t>(static_cast<uint32_t>(tick * 50));
