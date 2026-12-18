@@ -225,6 +225,16 @@ void SpectateBattleOver(uint16_t pid);  // net thread
 void InstallSpectateHooks();
 void SendWatchJoin(uint16_t battlerPid);
 uint16_t NewestLiveBattler(char* name, size_t cap);  // 0 if none
+
+// Player status (status.cpp): mod build and battle state, shared with the room.
+enum StatusState : uint8_t { StateField = 0, StateBattle = 1, StateWatching = 2 };
+uint32_t CoopBuild();                                // GitHub Actions run that built this mod, 0 = local
+void SetMyStatus(uint8_t state, const char* text);   // any thread
+void StatusNetTick();                                // network thread: sends on change and every 10 s
+void StatusResend();                                 // after (re)joining
+void StatusReceive(uint16_t pid, const char* name, const uint8_t* body, size_t len);  // network thread
+void StatusCheckRoster(const RosterEntry* roster, int n);  // main thread: warns about mods too old to say
+bool GetPlayerStatus(uint16_t pid, uint8_t& state, char* text, size_t cap);
 uint16_t MyPlayerId();
 uint64_t BattleSeed();  // from BATTLE_START for your lobby
 void SendBattleAction(uint16_t lobby, uint16_t turn, const uint8_t* data, size_t len);
