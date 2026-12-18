@@ -95,7 +95,7 @@ void ClearGhosts();
 // UpdateGhosts) and drawn by the overlay (GetNameplates). Positions are 0..1
 // across the screen, from the top-left.
 struct Nameplate {
-    char name[25];
+    char name[40];  // their name, plus " (in battle)" / " (watching)"
     float x, y;
     bool self;
     bool edge;       // off screen: (x, y) is on the screen's edge, pointing along (dx, dy)
