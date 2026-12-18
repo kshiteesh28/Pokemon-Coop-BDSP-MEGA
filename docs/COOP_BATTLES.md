@@ -93,6 +93,10 @@ The co-op module draws its own overlay on top of the game (`src/coop/overlay.cpp
 
 **Where is everyone:** press **Tab** (or open chat) to show a panel at the top right with each player's town or route. A green "(here)" means they're on your map; "in the co-op app" means their game isn't running yet. Names come from the same text the game shows when you enter an area (`src/coop/where.cpp`): `GameManager.mapInfo.ZoneData[zone].PokePlaceName` looked up in `dp_fld_areaname`.
 
+**Mod versions and who's in battle** (`src/coop/status.cpp`): every game tells the room which co-op mod build it runs and what it's doing (watch frame kind 7, sent when it joins, on every change, and every 10 s; the server passes it on without keeping it).
+- If a friend runs a different build, chat says who should press **Install / update mods** (the build number is the GitHub Actions run that built the mod; a local build is 0 and never warns). A friend whose game says nothing within 30 s has a mod from before this, and chat says so too.
+- The Tab panel shows `- in battle vs Roark` or `- watching Aaroh` after each player's place, and name tags show `(in battle)` / `(watching)`.
+
 **Friends off screen:** a friend on your map who's off screen gets an arrow at the edge of the screen pointing at them, with their name and distance in metres.
 
 **Room news:** these go to everyone's chat as a gold line (`src/coop/news.cpp`):
