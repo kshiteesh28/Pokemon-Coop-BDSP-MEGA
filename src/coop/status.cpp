@@ -102,4 +102,39 @@ void warnBuild(Other& o) {
 }
 }  // namespace
 
+uint32_t CoopBuild() { return kBuild; }
+
+void SetMyStatus(uint8_t state, const char* text) {
+    ensureMutex();
+    nn::os::LockMutex(&gMutex);
+    bool changed = state != gMyState || strncmp(gMyText, text ? text : "", kTextLen - 1) != 0;
+    if (changed) {
+        gMyState = state;
+        snprintf(gMyText, sizeof(gMyText), "%s", text ? text : "");
+        gMySeq = gMySeq + 1;
+    }
+    nn::os::UnlockMutex(&gMutex);
+}
+
+void StatusResend() { gSentSeq = 0; }
+
+void StatusNetTick() {
+    ensureMutex();
+    uint64_t now = NowMs();
+    if (gSentSeq == gMySeq && now - gSentMs < kResendMs) return;
+    uint8_t frame[2 + 4 + 1 + kTextLen];
+    nn::os::LockMutex(&gMutex);
+    frame[0] = kVersion;
+    frame[1] = kKindStatus;
+    memcpy(frame + 2, &kBuild, 4);
+    frame[6] = gMyState;
+    memset(frame + 7, 0, kTextLen);
+    memcpy(frame + 7, gMyText, strnlen(gMyText, kTextLen - 1));
+    uint32_t seq = gMySeq;
+    nn::os::UnlockMutex(&gMutex);
+    SendWatchFrame(frame, sizeof(frame));
+    gSentSeq = seq;
+    gSentMs = now;
+}
+
 }  // namespace coop
