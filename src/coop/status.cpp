@@ -1,0 +1,105 @@
+// Player status: which co-op mod build each game runs, and whether it's in a
+// battle (and against whom) or watching one.
+//
+// Every game sends a small status frame to the room (watch frame kind 7,
+// passed on by the server like the battle frames, not kept): when it joins,
+// whenever its status changes, and every 10 s. From that:
+//   - chat warns when someone runs a different build of the co-op mod
+//     ("Kshiteesh is on an older co-op mod: press Install / update mods"),
+//     or one too old to say (no status from them within 30 s of seeing them);
+//   - the Tab panel and name tags show "in battle vs Roark" / "watching Aaroh".
+//
+// The build number is the GitHub Actions run that built the mod
+// (COOP_BUILD_RUN, set by .github/workflows/coop-client.yml); a local build
+// is 0 and never warns.
+//
+// Frame (version 1): u8 1, u8 7, u32 build, u8 state (0 field, 1 battle,
+// 2 watching), char text[32] (the opponent, or the player being watched).
+
+#include <cstdio>
+#include <cstring>
+
+#include "nn/result.h"
+#include "exlaunch.hpp"
+#include "nn/os.h"
+
+#include "coop.hpp"
+
+#ifndef COOP_BUILD_RUN
+#define COOP_BUILD_RUN 0  // a local build
+#endif
+
+namespace coop {
+
+namespace {
+constexpr uint8_t kVersion = 1, kKindStatus = 7;
+constexpr uint32_t kBuild = COOP_BUILD_RUN;
+constexpr uint64_t kResendMs = 10000;
+constexpr uint64_t kStaleMs = 35000;      // no status for this long: unknown
+constexpr uint64_t kNoStatusWarnMs = 30000;  // in the room this long with no status: old mod
+constexpr int kTextLen = 32;
+constexpr int kMaxPlayers = 8;
+
+nn::os::MutexType gMutex;
+bool gMutexReady = false;
+
+// Yours (set from the game's threads, sent by the network thread).
+volatile uint8_t gMyState = 0;
+char gMyText[kTextLen] = {};
+volatile uint32_t gMySeq = 1;  // bumps on every change
+uint32_t gSentSeq = 0;
+uint64_t gSentMs = 0;
+
+struct Other {
+    uint16_t pid = 0;
+    char name[25] = {};
+    uint32_t build = 0;
+    uint8_t state = 0;
+    char text[kTextLen] = {};
+    uint64_t lastMs = 0, firstSeenMs = 0;
+    bool haveStatus = false, warned = false;
+};
+Other gOthers[kMaxPlayers];
+
+void ensureMutex() {
+    if (!gMutexReady) {
+        nn::os::InitializeMutex(&gMutex, false, 0);
+        gMutexReady = true;
+    }
+}
+
+Other* findOther(uint16_t pid, bool create) {
+    for (auto& o : gOthers) {
+        if (o.pid == pid) return &o;
+    }
+    if (!create) return nullptr;
+    Other* slot = &gOthers[0];
+    for (auto& o : gOthers) {
+        if (o.pid == 0) {
+            slot = &o;
+            break;
+        }
+        if (o.lastMs < slot->lastMs) slot = &o;
+    }
+    *slot = Other{};
+    slot->pid = pid;
+    slot->firstSeenMs = NowMs();
+    return slot;
+}
+
+void warnBuild(Other& o) {
+    if (o.warned || kBuild == 0 || o.build == 0 || o.build == kBuild) return;
+    o.warned = true;
+    char note[200];
+    if (o.build < kBuild)
+        snprintf(note, sizeof(note), "%s is on an older co-op mod (build %u, you have %u): they should press Install / update mods.",
+                 o.name, static_cast<unsigned>(o.build), static_cast<unsigned>(kBuild));
+    else
+        snprintf(note, sizeof(note), "%s has a newer co-op mod (build %u, you have %u): press Install / update mods in your app.",
+                 o.name, static_cast<unsigned>(o.build), static_cast<unsigned>(kBuild));
+    ChatPush("", note);
+    Log("[status] %s", note);
+}
+}  // namespace
+
+}  // namespace coop
