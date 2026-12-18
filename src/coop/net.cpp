@@ -279,6 +279,7 @@ bool connectAndHello(const LocalState& st) {
         }
         gEverJoined = true;
         gOutageStart = 0;
+        StatusResend();
         setError("%s", "");
         return true;
     }
