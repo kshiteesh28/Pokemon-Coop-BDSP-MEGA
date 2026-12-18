@@ -316,6 +316,30 @@ internal static class Program
         return placedCoords;
     }
 
+    private static List<string> WrapDialogueLines(string text, int maxCharsPerLine = 44)
+    {
+        var lines = new List<string>();
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string cur = "";
+        foreach (var w in words)
+        {
+            if (cur.Length == 0)
+                cur = w;
+            else if (cur.Length + 1 + w.Length <= maxCharsPerLine)
+                cur += " " + w;
+            else
+            {
+                lines.Add(cur);
+                cur = w;
+            }
+        }
+        if (cur.Length > 0)
+            lines.Add(cur);
+        if (lines.Count == 0)
+            lines.Add(" ");
+        return lines;
+    }
+
     private static void PatchMessageEnglish()
     {
         var am = new AssetsManager();
@@ -332,7 +356,8 @@ internal static class Program
             // Remove any prior mega gift labels for idempotency
             arr.Children.RemoveAll(e => e["labelName"].AsString.StartsWith("00_msg_mega_gift_"));
 
-            var template = arr.Children.Last();
+            // Use entry[0] (standard 54pt maxWidth=1080 vanilla dialogue) as template
+            var template = arr.Children[0];
             void AppendMsg(string labelName, string dialogue)
             {
                 int idx = arr.Children.Count;
@@ -340,11 +365,29 @@ internal static class Program
                 clone["labelIndex"].AsInt = idx;
                 clone["arrayIndex"].AsInt = idx;
                 clone["labelName"].AsString = labelName;
-                var words = clone["wordDataArray.Array"].Children;
-                words[0]["str"].AsString = dialogue;
-                words[0]["strWidth"].AsFloat = dialogue.Length * 12.0f;
-                for (int w = 1; w < words.Count; w++)
-                    words[w]["str"].AsString = "";
+                clone["styleInfo"]["styleIndex"].AsInt = 0;
+                clone["styleInfo"]["colorIndex"].AsInt = -1;
+                clone["styleInfo"]["fontSize"].AsInt = 54;
+                clone["styleInfo"]["maxWidth"].AsInt = 1080;
+                clone["styleInfo"]["controlID"].AsInt = 0;
+                clone["tagDataArray.Array"].Children.Clear();
+
+                var wordArr = clone["wordDataArray.Array"];
+                wordArr.Children.Clear();
+                var lines = WrapDialogueLines(dialogue, 44);
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    var wd = ValueBuilder.DefaultValueFieldFromArrayTemplate(wordArr);
+                    bool isLast = (i == lines.Count - 1);
+                    // BDSP WordData: eventID=1 newline, eventID=3 page scroll, eventID=7 message end
+                    wd["patternID"].AsInt = isLast ? 0 : 7;
+                    wd["eventID"].AsInt = isLast ? 7 : ((i % 2 == 0) ? 1 : 3);
+                    wd["tagIndex"].AsInt = -1;
+                    wd["tagValue"].AsFloat = 0f;
+                    wd["str"].AsString = lines[i];
+                    wd["strWidth"].AsFloat = lines[i].Length * 13.5f;
+                    wordArr.Children.Add(wd);
+                }
                 arr.Children.Add(clone);
             }
             foreach (var npc in Npcs)
@@ -360,7 +403,10 @@ internal static class Program
             throw new InvalidOperationException("english_dp_scenario3 not found in Message/english!");
 
         SaveBundleLz4(am, bun, inst.file, DeltaMsgPath);
-        Console.WriteLine($"Injected {Npcs.Length} custom Mega Pokémon NPC dialogues into Message/english (english_dp_scenario3).");
+        string romfsMsg = Path.Combine(RepoRoot, "romfs/Data/StreamingAssets/AssetAssistant/Message/english");
+        Directory.CreateDirectory(Path.GetDirectoryName(romfsMsg)!);
+        File.Copy(DeltaMsgPath, romfsMsg, overwrite: true);
+        Console.WriteLine($"Injected {Npcs.Length + 1} custom Mega Pokémon NPC dialogues into Message/english (54pt multi-page).");
     }
 
     private static void PatchEvScript()
@@ -621,9 +667,15 @@ internal static class Program
         Console.WriteLine($"Wrote {mdOut} ({Balls.Length + Npcs.Length} entries).");
     }
 
-    public static int Main()
+    public static int Main(string[] args)
     {
         ValidateSpecs();
+        if (args.Contains("--messages-only"))
+        {
+            PatchMessageEnglish();
+            VerifyRoundTrip();
+            return 0;
+        }
         var coords = PatchMasterdatas();
         PatchMessageEnglish();
         PatchEvScript();
