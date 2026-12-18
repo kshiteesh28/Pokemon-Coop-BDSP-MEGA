@@ -495,8 +495,13 @@ void UpdateNameplates(float myX, float myY, float myZ) {
             }
             float ddx = g.x - myX, ddz = g.z - myZ;
             pl.meters = static_cast<int32_t>(std::sqrt(ddx * ddx + ddz * ddz) + 0.5f);
-            strncpy(pl.name, name, sizeof(pl.name) - 1);
-            pl.name[sizeof(pl.name) - 1] = 0;
+            // "Kshiteesh (in battle)" / "(watching)" from their status
+            uint8_t state;
+            char text[32];
+            const char* tag = "";
+            if (GetPlayerStatus(g.id, state, text, sizeof(text)))
+                tag = state == StateBattle ? " (in battle)" : (state == StateWatching ? " (watching)" : "");
+            snprintf(pl.name, sizeof(pl.name), "%.*s%s", static_cast<int>(sizeof(pl.name) - 1 - strlen(tag)), name, tag);
             pl.self = false;
             n++;
         }
