@@ -168,6 +168,7 @@ int GetRoster(RosterEntry* out, int max);
 struct WhereEntry {
     char name[25];
     char place[48];
+    char status[48];  // "in battle vs Roark", "watching Aaroh", or empty
     bool self, sameMap, inGame;
 };
 void WhereTick(int32_t myZone);
