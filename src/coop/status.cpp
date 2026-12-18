@@ -137,4 +137,21 @@ void StatusNetTick() {
     gSentMs = now;
 }
 
+void StatusReceive(uint16_t pid, const char* name, const uint8_t* b, size_t len) {
+    if (len < 5) return;
+    ensureMutex();
+    nn::os::LockMutex(&gMutex);
+    Other* o = findOther(pid, true);
+    snprintf(o->name, sizeof(o->name), "%s", name);
+    memcpy(&o->build, b, 4);
+    o->state = b[4];
+    size_t tl = len - 5 < static_cast<size_t>(kTextLen - 1) ? len - 5 : kTextLen - 1;
+    memcpy(o->text, b + 5, tl);
+    o->text[tl] = 0;
+    o->lastMs = NowMs();
+    o->haveStatus = true;
+    warnBuild(*o);
+    nn::os::UnlockMutex(&gMutex);
+}
+
 }  // namespace coop
