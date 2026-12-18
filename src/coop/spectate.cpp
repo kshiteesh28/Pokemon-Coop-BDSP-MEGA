@@ -193,6 +193,7 @@ void launch() {
 
     void* fm = gameFn<void* (*)(const void*)>(kFieldManagerInstance)(nullptr);
     if (fm == nullptr) return finish("Couldn't start watching (not in the field).");
+    SetMyStatus(StateWatching, gName);
     char note[96];
     snprintf(note, sizeof(note), "Watching %s's battle against the same trainer...", gName);
     ChatPush("", note);
