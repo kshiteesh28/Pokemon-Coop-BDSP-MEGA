@@ -143,6 +143,7 @@ void finish(const char* note) {
     gParam = nullptr;
     gState = State::Idle;
     gPid = 0;
+    SetMyStatus(StateField, "");
     if (note) ChatPush("", note);
 }
 
