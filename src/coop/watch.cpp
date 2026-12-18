@@ -604,6 +604,10 @@ void WatchReceive(uint16_t pid, const char* battlerName, const uint8_t* d, size_
         SpectateReceive(pid, d[1], d + 2, len - 2);  // the battle itself (spectate.cpp)
         return;
     }
+    if (len >= 2 && d[0] == kVersion && d[1] == 7) {
+        StatusReceive(pid, battlerName, d + 2, len - 2);  // mod build and battle state (status.cpp)
+        return;
+    }
     if (len >= 2 && d[0] == kVersion && d[1] == 2) SpectateBattleOver(pid);
     if (len < 30 || d[0] != kVersion) return;
     ensureWatchMutex();
