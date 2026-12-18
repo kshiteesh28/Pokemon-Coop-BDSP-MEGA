@@ -596,6 +596,7 @@ void WatchFieldTick() {
     }
     Log("[watch] battle against %s over, result %d", gB.foe, result);
     gB = Battle{};
+    SetMyStatus(StateField, "");
 }
 
 // ---------------------------------------------------------------- watcher side
