@@ -282,6 +282,7 @@ bool connectAndHello(const LocalState& st) {
         }
         gEverJoined = true;
         gOutageStart = 0;
+        gRosterKnown = false;  // the first roster after joining just says who's there
         StatusResend();
         setError("%s", "");
         return true;
