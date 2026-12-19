@@ -736,6 +736,10 @@ void WatchReceive(uint16_t pid, const char* battlerName, const uint8_t* d, size_
     nn::os::UnlockMutex(&gWatchMutex);
 }
 
+void WatchNoteTrainerSetup(void* setupParam, int32_t enemyID0, int32_t enemyID1, int32_t partnerID, int32_t rule) {
+    noteSetup(setupParam, enemyID0, enemyID1, partnerID, rule);
+}
+
 uint16_t NewestLiveBattler(char* name, size_t cap) {
     ensureWatchMutex();
     nn::os::LockMutex(&gWatchMutex);
