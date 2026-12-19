@@ -31,6 +31,7 @@
 
 #include "nn/result.h"
 #include "exlaunch.hpp"
+#include "externals/System/String.h"
 #include "externals/il2cpp-api.h"
 #include "nn/os.h"
 
