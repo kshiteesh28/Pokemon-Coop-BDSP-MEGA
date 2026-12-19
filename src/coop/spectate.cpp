@@ -392,11 +392,12 @@ void SpectateBattleOver(uint16_t pid) {
 
 void SpectateTick() {
     if (gState == State::Requested) {
-        if (gHaveStart && gHaveParty && gHaveFoe && gRecLen > 0) {
+        bool parties = gHaveParty[0] && gHaveParty[1] && (gStart.partner == 0 || gHaveParty[2]);
+        if (gHaveStart && parties && gRecLen > 0) {
             launch();
         } else if (NowMs() - gRequestedAt > kRequestTimeoutMs) {
-            Log("[spectate] no battle data from the server (start %d, party %d, foe %d, record %u)", gHaveStart,
-                gHaveParty, gHaveFoe, static_cast<unsigned>(gRecLen));
+            Log("[spectate] no battle data from the server (start %d, parties %d/%d/%d, record %u)", gHaveStart,
+                gHaveParty[0], gHaveParty[1], gHaveParty[2], static_cast<unsigned>(gRecLen));
             finish("Couldn't get that battle. (The host may need the newest co-op app.)");
         }
         return;
