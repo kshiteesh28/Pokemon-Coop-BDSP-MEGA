@@ -354,7 +354,7 @@ void sendFullStart(void* main) {
             Log("[watch] couldn't copy party %d for watchers", i);
             continue;
         }
-        sendKind(i == 0 ? 5 : 6, party, n);
+        sendKind(5, party, n + 1);
     }
     Log("[watch] streaming this battle: seed %016llx, rule %d, arena %d", static_cast<unsigned long long>(seed),
         b[8], arena);

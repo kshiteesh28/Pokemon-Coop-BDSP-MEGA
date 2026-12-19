@@ -106,11 +106,16 @@ struct Start {
     uint8_t rule;
     int32_t enemy0, enemy1, arena;
     uint8_t weather, fieldWeather, ground, indoor;
+    int32_t partner = 0, setupRule = -1;  // from newer battlers' games
+    Trainer trainer[2] = {};              // client 0 (the battler) and 2 (a duo partner)
 };
 Start gStart;
-volatile bool gHaveStart = false, gHaveParty = false, gHaveFoe = false, gOver = false;
-uint8_t gParty[4000], gFoe[4000];
-size_t gPartyLen = 0, gFoeLen = 0;
+volatile bool gHaveStart = false, gOver = false;
+// Parties by battle client: 0 the battler, 1 the opponent, 2 a duo partner.
+constexpr int kParties = 3;
+uint8_t gParties[kParties][4000];
+size_t gPartyLens[kParties] = {};
+volatile bool gHaveParty[kParties] = {};
 uint8_t gRec[64 * 1024];
 volatile uint32_t gRecLen = 0;
 
@@ -121,10 +126,11 @@ uint32_t gFieldFramesAfter = 0;
 
 void reset() {
     gHaveStart = false;
-    gHaveParty = false;
-    gHaveFoe = false;
     gOver = false;
-    gPartyLen = gFoeLen = 0;
+    for (int i = 0; i < kParties; i++) {
+        gHaveParty[i] = false;
+        gPartyLens[i] = 0;
+    }
     gRecLen = 0;
     gSawReplay = false;
     gFieldFramesAfter = 0;
