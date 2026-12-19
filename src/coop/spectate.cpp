@@ -359,13 +359,13 @@ void SpectateReceive(uint16_t pid, uint8_t kind, const uint8_t* b, size_t len) {
             gHaveStart = true;
             break;
         }
-        case 5:
-        case 6: {
-            uint8_t* dst = kind == 5 ? gParty : gFoe;
-            size_t n = len < sizeof(gParty) ? len : sizeof(gParty);
-            memcpy(dst, b, n);
-            (kind == 5 ? gPartyLen : gFoeLen) = n;
-            (kind == 5 ? gHaveParty : gHaveFoe) = true;
+        case 5: {  // a party: u8 client, then the party copy
+            if (len < 2 || b[0] >= kParties) return;
+            uint8_t i = b[0];
+            size_t n = len - 1 < sizeof(gParties[i]) ? len - 1 : sizeof(gParties[i]);
+            memcpy(gParties[i], b + 1, n);
+            gPartyLens[i] = n;
+            gHaveParty[i] = true;
             break;
         }
         case 4: {  // record bytes, in order
