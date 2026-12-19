@@ -411,6 +411,15 @@ void drawChat(ImDrawList* dl) {
                             : (lines[i].text[0] == '<' ? rgba(255, 255, 255, alpha) : rgba(150, 220, 255, alpha));
         drawShadowText(dl, kChatSize, ImVec2(left, y), col, lines[i].text, alpha);
     }
+    if (gChatOpen && gChatScroll > 0) {
+        char more[64];
+        snprintf(more, sizeof(more), "%d newer line%s below  (Page Down)", gChatScroll, gChatScroll == 1 ? "" : "s");
+        drawShadowText(dl, 15.0f, ImVec2(left + width - 260, bottom - 18), rgba(255, 214, 90, 1), more, 1);
+    }
+    if (gChatOpen && n > maxShown + gChatScroll) {
+        drawShadowText(dl, 15.0f, ImVec2(left + width - 260, bottom - maxShown * kLineH - 4), rgba(200, 200, 200, 0.8f),
+                       "older lines above  (Page Up)", 1);
+    }
     if (gChatOpen) {
         char line[220];
         bool caret = (now / 500) % 2 == 0;
