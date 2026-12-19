@@ -226,6 +226,9 @@ void SpectateBattleOver(uint16_t pid);  // net thread
 void InstallSpectateHooks();
 void SendWatchJoin(uint16_t battlerPid);
 uint16_t NewestLiveBattler(char* name, size_t cap);  // 0 if none
+// The trainer battle's own setup arguments (from the Mega module's
+// SetupBattleTrainer hook), so a watcher can set up the same battle.
+void WatchNoteTrainerSetup(void* setupParam, int32_t enemyID0, int32_t enemyID1, int32_t partnerID, int32_t rule);
 
 // Player status (status.cpp): mod build and battle state, shared with the room.
 enum StatusState : uint8_t { StateField = 0, StateBattle = 1, StateWatching = 2 };
