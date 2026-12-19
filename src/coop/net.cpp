@@ -59,6 +59,9 @@ volatile uint32_t gTurnSeq = 0;
 volatile int gRoomOthers = 0;
 RosterEntry gRoster[kMaxRoster];  // guarded by gRemoteMutex
 int gRosterCount = 0;
+char gPrevNames[8][25];  // who was in the room last time (for joined/left lines)
+int gPrevCount = 0;
+bool gRosterKnown = false;
 
 // Reconnecting: when we last heard from the server (any packet; it answers
 // our ping every 2 s), whether we've ever joined, and when the current outage
