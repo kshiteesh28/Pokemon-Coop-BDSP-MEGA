@@ -253,9 +253,44 @@ void startBattle(void* generator, void* main, void* pokecon) {
 // battle's random seed (BATTLE_SETUP_PARAM.recRandSeed) and both parties the
 // battle can be played again exactly (recordDataMode = PLAY). We send:
 //   kind 3  start: seed u64, rule u8, enemy0 i32, enemy1 i32, arenaIndex i32,
-//           weather u8, fieldWeather u8, ground u8, isIndoor u8
-//   kind 5  your party, kind 6 the opponent's party (team.cpp's party copy)
+//           weather u8, fieldWeather u8, ground u8, isIndoor u8,
+//           partner i32, setup rule i32 (-1 unknown),
+//           then for client 0 and 2: u8 present, [char name[24], sex, fashion,
+//           body_type, hat, shoes]
+//   kind 5  a party: u8 client (0 you, 1 opponent, 2 duo partner), then
+//           team.cpp's party copy
 //   kind 4  record bytes: offset u32, bytes (in order, as they're written)
+
+// The setup arguments of the trainer battle being set up (WatchNoteTrainerSetup).
+struct TrainerSetup {
+    void* setupParam = nullptr;
+    int32_t enemy0 = 0, enemy1 = 0, partner = 0, rule = -1;
+};
+TrainerSetup gSetup;
+
+void noteSetup(void* sp, int32_t e0, int32_t e1, int32_t partner, int32_t rule) {
+    gSetup.setupParam = sp;
+    gSetup.enemy0 = e0;
+    gSetup.enemy1 = e1;
+    gSetup.partner = partner;
+    gSetup.rule = rule;
+}
+
+constexpr size_t kSetupPlayerStatus = 0x68;  // BATTLE_SETUP_PARAM.playerStatus (MyStatus[])
+
+// A trainer's look in battle (MyStatus): name, sex, outfit.
+size_t putStatus(uint8_t* b, size_t o, void* status) {
+    char name[24] = {};
+    StringToAscii(field<void*>(status, 0x10), name, sizeof(name));
+    memcpy(b + o, name, 24);
+    o += 24;
+    b[o++] = field<uint8_t>(status, 0x18);  // sex
+    b[o++] = field<uint8_t>(status, 0x24);  // fashion
+    b[o++] = field<uint8_t>(status, 0x25);  // body_type
+    b[o++] = field<uint8_t>(status, 0x26);  // hat
+    b[o++] = field<uint8_t>(status, 0x27);  // shoes
+    return o;
+}
 
 void sendKind(uint8_t kind, const uint8_t* body, size_t len) {
     static uint8_t buf[4000];
