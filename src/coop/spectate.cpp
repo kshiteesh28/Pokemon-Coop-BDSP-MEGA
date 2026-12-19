@@ -330,6 +330,31 @@ void SpectateReceive(uint16_t pid, uint8_t kind, const uint8_t* b, size_t len) {
             gStart.fieldWeather = b[o++];
             gStart.ground = b[o++];
             gStart.indoor = b[o++];
+            gStart.partner = 0;
+            gStart.setupRule = -1;
+            gStart.trainer[0].present = gStart.trainer[1].present = false;
+            if (o + 8 <= len) {  // partner trainer and the setup rule
+                memcpy(&gStart.partner, b + o, 4);
+                memcpy(&gStart.setupRule, b + o + 4, 4);
+                o += 8;
+            }
+            for (int t = 0; t < 2 && o < len; t++) {  // the battler and a duo partner as trainers
+                Trainer& tr = gStart.trainer[t];
+                tr.present = b[o++] != 0;
+                if (!tr.present) continue;
+                if (o + 29 > len) {
+                    tr.present = false;
+                    break;
+                }
+                memcpy(tr.name, b + o, 24);
+                tr.name[24] = 0;
+                o += 24;
+                tr.sex = b[o++];
+                tr.fashion = b[o++];
+                tr.body = b[o++];
+                tr.hat = b[o++];
+                tr.shoes = b[o++];
+            }
             if (gState == State::Requested) gRecLen = 0;
             gHaveStart = true;
             break;
