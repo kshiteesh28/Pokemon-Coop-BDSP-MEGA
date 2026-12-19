@@ -1,4 +1,5 @@
-// Full battle watching: your game plays a friend's battle, live.
+// Full battle watching: your game plays a friend's battle, live (solo or duo),
+// with the battler's name and look.
 //
 // The battle engine can replay a battle the way battle videos work: given the
 // same random seed, the same parties and the record of everyone's choices
