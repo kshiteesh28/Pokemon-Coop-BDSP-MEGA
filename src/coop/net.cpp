@@ -453,6 +453,7 @@ void handlePacket(uint8_t type, const uint8_t* p, size_t n) {
             for (int k = 0; k < rc; k++) {
                 if (rosterCount[k] == 1 && roster[k].zone == kAppZone && rosterPid[k] != gMyId) roster[k].zone = -1;
             }
+            if (r.ok) noteJoinsAndLeaves(seen, others);
             if (r.ok) {
                 gRoomOthers = others;
                 nn::os::LockMutex(&gRemoteMutex);
