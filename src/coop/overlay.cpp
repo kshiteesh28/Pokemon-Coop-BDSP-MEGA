@@ -392,8 +392,10 @@ void drawChat(ImDrawList* dl) {
         dl->AddRectFilled(ImVec2(left - 8, bottom - maxShown * kLineH - 8), ImVec2(left + width, bottom + 46),
                           rgba(0, 0, 0, 0.45f), 6.0f);
     }
+    if (!gChatOpen) gChatScroll = 0;
+    if (gChatScroll > n - maxShown) gChatScroll = n - maxShown > 0 ? n - maxShown : 0;
     int shown = 0;
-    for (int i = n - 1; i >= 0 && shown < maxShown; i--) {
+    for (int i = n - 1 - gChatScroll; i >= 0 && shown < maxShown; i--) {
         uint64_t age = now - lines[i].tick;
         float alpha = 1.0f;
         if (!gChatOpen) {
