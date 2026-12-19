@@ -381,8 +381,8 @@ void drawShadowText(ImDrawList* dl, float size, ImVec2 pos, ImU32 col, const cha
 }
 
 void drawChat(ImDrawList* dl) {
-    static ChatLine lines[40];
-    int n = ChatSnapshot(lines, 40);
+    static ChatLine lines[100];
+    int n = ChatSnapshot(lines, 100);
     uint64_t now = NowMs();
     int maxShown = gChatOpen ? 12 : 8;
     float bottom = 620.0f;
