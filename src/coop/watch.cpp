@@ -328,11 +328,28 @@ void sendFullStart(void* main) {
     b[o++] = field<uint8_t>(fs, 0x19);  // fieldWeather
     b[o++] = field<uint8_t>(fs, 0x1a);  // ground
     b[o++] = field<uint8_t>(bg, 0x24);  // isIndoor
+    // How the battle was set up (partner trainer for duos, the setup rule),
+    // then you and a duo partner as trainers: name, sex, outfit.
+    bool known = gSetup.setupParam == sp;
+    int32_t partner = known ? gSetup.partner : 0, setupRule = known ? gSetup.rule : -1;
+    memcpy(b + o, &partner, 4);
+    memcpy(b + o + 4, &setupRule, 4);
+    o += 8;
+    void* statuses = field<void*>(sp, kSetupPlayerStatus);
+    for (uint32_t client : {0u, 2u}) {
+        void* st = arrayItem(statuses, client);
+        b[o++] = st != nullptr;
+        if (st != nullptr) o = putStatus(b, o, st);
+    }
     sendKind(3, b, o);
 
+    // Parties: kind 5 with the party's client first (0 you, 1 opponent, 2 duo partner).
     static uint8_t party[3800];
-    for (uint32_t i = 0; i < 2; i++) {
-        size_t n = SerializeParty(arrayItem(field<void*>(sp, kSetupParty), i), party, sizeof(party));
+    for (uint32_t i = 0; i < 3; i++) {
+        void* p = arrayItem(field<void*>(sp, kSetupParty), i);
+        if (p == nullptr || (i == 2 && partner == 0)) continue;
+        party[0] = static_cast<uint8_t>(i);
+        size_t n = SerializeParty(p, party + 1, sizeof(party) - 1);
         if (n == 0) {
             Log("[watch] couldn't copy party %d for watchers", i);
             continue;
