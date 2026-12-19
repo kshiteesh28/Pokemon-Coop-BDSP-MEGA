@@ -96,6 +96,11 @@ volatile uint16_t gPid = 0;
 char gName[25];
 uint64_t gRequestedAt = 0;
 
+struct Trainer {
+    bool present;
+    char name[25];
+    uint8_t sex, fashion, body, hat, shoes;
+};
 struct Start {
     uint64_t seed;
     uint8_t rule;
