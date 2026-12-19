@@ -47,6 +47,7 @@ void OnTrainerBattleBegin(void* setupParam, int32_t enemyID0, int32_t enemyID1, 
     uint16_t lobby = 0;
     uint8_t kind = 0;
     uint16_t target = 0;
+    WatchNoteTrainerSetup(setupParam, enemyID0, enemyID1, partnerID, rule);
     if (IsSpectating()) return;  // setting up a battle to watch, not to play
     if (gChallenge.active || setupParam == nullptr || !GetStartedLobby(lobby, kind, target)) return;
 
