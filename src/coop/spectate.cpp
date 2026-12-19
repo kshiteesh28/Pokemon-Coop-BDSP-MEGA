@@ -52,6 +52,9 @@ constexpr uintptr_t kRecSelectPokemon = 0x1f5a300;      // BTL_CLIENT.SubProc_RE
 constexpr uintptr_t kClientGetId = 0x1f66da0;           // BTL_CLIENT.GetClientID
 constexpr uintptr_t kReaderIsComplete = 0x1f77880;      // rec.Reader.IsReadComplete(clientID)
 constexpr uintptr_t kOnPostBattle = 0x2c3c0b0;          // EncountTools.OnPostBattle
+constexpr uintptr_t kMyStatusTypeInfo = 0x4c5b4d8;      // Dpr.Battle.Logic.MyStatus
+constexpr uintptr_t kMyStatusCtor = 0x2038710;          // MyStatus..ctor
+constexpr uintptr_t kMyStatusCopyFrom = 0x2038720;      // MyStatus.CopyFrom
 // Field offsets
 constexpr size_t kSpRecordMode = 0x3b;   // BATTLE_SETUP_PARAM.recordDataMode (1 = PLAY)
 constexpr size_t kSpParty = 0x58;        // .party (PokeParty[])
@@ -132,6 +135,25 @@ bool setArrayItem(void* arr, uint32_t i, void* value) {
     if (arr == nullptr || i >= at<uint64_t>(arr, kArrayLength)) return false;
     reinterpret_cast<void**>(static_cast<uint8_t*>(arr) + kArrayItems)[i] = value;
     return true;
+}
+
+// A copy of the battle's MyStatus for a client, dressed as the battler (or
+// their duo partner), so the battle shows their name and look, not yours.
+// A copy, so your own trainer data is never changed.
+void dressTrainer(void* statuses, uint32_t client, const Trainer& t) {
+    if (!t.present || statuses == nullptr || client >= at<uint64_t>(statuses, kArrayLength)) return;
+    void* orig = reinterpret_cast<void**>(static_cast<uint8_t*>(statuses) + kArrayItems)[client];
+    void* st = il2cpp_object_new(classAt(kMyStatusTypeInfo));
+    if (st == nullptr) return;
+    gameFn<void (*)(void*, const void*)>(kMyStatusCtor)(st, nullptr);
+    if (orig != nullptr) gameFn<void (*)(void*, void*, const void*)>(kMyStatusCopyFrom)(st, orig, nullptr);
+    at<void*>(st, 0x10) = System::String::Create(t.name);
+    at<uint8_t>(st, 0x18) = t.sex;
+    at<uint8_t>(st, 0x24) = t.fashion;
+    at<uint8_t>(st, 0x25) = t.body;
+    at<uint8_t>(st, 0x26) = t.hat;
+    at<uint8_t>(st, 0x27) = t.shoes;
+    setArrayItem(statuses, client, st);
 }
 
 void finish(const char* note) {
