@@ -334,6 +334,8 @@ void handleChatInput() {
     if (keyPressed(K::Backspace) && gTypedLen > 0) {
         gTyped[--gTypedLen] = 0;
     }
+    if (keyPressed(K::PageUp)) gChatScroll += 6;  // older messages (drawChat keeps it in range)
+    if (keyPressed(K::PageDown)) gChatScroll = gChatScroll > 6 ? gChatScroll - 6 : 0;
     bool shift = shiftHeld(), caps = capsOn();
     for (int code = 4; code <= 56; code++) {
         if (!keyPressed(static_cast<K>(code))) continue;
