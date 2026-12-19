@@ -293,6 +293,35 @@ bool connectAndHello(const LocalState& st) {
 
 // ---------------------------------------------------------------- receive thread
 
+// "Kshiteesh joined the room" / "left the room", by name (a player's app and
+// game share a name, so a game restarting doesn't count). The first roster
+// after you join only sets who's there.
+void noteJoinsAndLeaves(char names[][25], int n) {
+    if (gRosterKnown) {
+        for (int i = 0; i < n; i++) {
+            bool was = false;
+            for (int j = 0; j < gPrevCount; j++) was |= !strcmp(gPrevNames[j], names[i]);
+            if (!was) {
+                char note[64];
+                snprintf(note, sizeof(note), "%s joined the room.", names[i]);
+                ChatPush("", note);
+            }
+        }
+        for (int j = 0; j < gPrevCount; j++) {
+            bool still = false;
+            for (int i = 0; i < n; i++) still |= !strcmp(gPrevNames[j], names[i]);
+            if (!still) {
+                char note[64];
+                snprintf(note, sizeof(note), "%s left the room.", gPrevNames[j]);
+                ChatPush("", note);
+            }
+        }
+    }
+    for (int i = 0; i < n; i++) memcpy(gPrevNames[i], names[i], sizeof(gPrevNames[i]));
+    gPrevCount = n;
+    gRosterKnown = true;
+}
+
 void handlePacket(uint8_t type, const uint8_t* p, size_t n) {
     Reader r(p, n);
     switch (type) {
