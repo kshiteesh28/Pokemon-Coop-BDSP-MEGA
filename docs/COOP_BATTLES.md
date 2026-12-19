@@ -91,6 +91,8 @@ The co-op module draws its own overlay on top of the game (`src/coop/overlay.cpp
 - Typing needs Ryujinx's keyboard passthrough: *Options → Settings → Input → Enable direct keyboard access (HID) support*.
 - While you type, the game doesn't see your controller, so keys mapped to buttons don't move you.
 
+**Chat history and who's here:** chat keeps the last 100 messages; with chat open, **Page Up** / **Page Down** scroll back through them. Chat also says when someone joins or leaves the room (by name, so a friend's game restarting while their app stays connected doesn't count).
+
 **Where is everyone:** press **Tab** (or open chat) to show a panel at the top right with each player's town or route. A green "(here)" means they're on your map; "in the co-op app" means their game isn't running yet. Names come from the same text the game shows when you enter an area (`src/coop/where.cpp`): `GameManager.mapInfo.ZoneData[zone].PokePlaceName` looked up in `dp_fld_areaname`.
 
 **Mod versions and who's in battle** (`src/coop/status.cpp`): every game tells the room which co-op mod build it runs and what it's doing (watch frame kind 7, sent when it joins, on every change, and every 10 s; the server passes it on without keeping it).
