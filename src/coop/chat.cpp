@@ -13,7 +13,7 @@
 namespace coop {
 
 namespace {
-constexpr int kLines = 40;
+constexpr int kLines = 100;  // what Page Up can scroll back through
 ChatLine gLines[kLines];
 int gHead = 0;   // next slot to write
 int gCount = 0;
