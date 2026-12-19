@@ -297,6 +297,7 @@ int gSel = 0;           // highlighted prompt option
 int gLastPromptKind = 0;
 
 bool gWhereShown = false;  // Tab: pin the "where is everyone" panel
+int gChatScroll = 0;       // lines scrolled back from the newest (Page Up / Page Down while chat is open)
 
 void handleChatInput() {
     using K = nn::hid::KeyboardKey;
