@@ -58,6 +58,7 @@ constexpr uintptr_t kMyStatusCopyFrom = 0x2038720;      // MyStatus.CopyFrom
 // Field offsets
 constexpr size_t kSpRecordMode = 0x3b;   // BATTLE_SETUP_PARAM.recordDataMode (1 = PLAY)
 constexpr size_t kSpParty = 0x58;        // .party (PokeParty[])
+constexpr size_t kSpPlayerStatus = 0x68; // .playerStatus (MyStatus[])
 constexpr size_t kSpNoGain = 0xb8;       // .bNoGainBattle
 constexpr size_t kSpRecBuffer = 0xe8;    // .recBuffer (byte*)
 constexpr size_t kSpRecSize = 0xf0;      // .recDataSize
@@ -185,15 +186,23 @@ void launch() {
     // hooks see IsSpectating() and stay out of it.)
     il2cpp_runtime_class_init(classAt(kEncountToolsTypeInfo));
     using SetupFn = void (*)(void*, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, const void*);
-    gameFn<SetupFn>(kSetupBattleTrainer)(param, gStart.arena, 0, 0, gStart.rule, gStart.enemy0, gStart.enemy1, 0, nullptr);
+    int32_t rule = gStart.setupRule >= 0 ? gStart.setupRule : gStart.rule;
+    gameFn<SetupFn>(kSetupBattleTrainer)(param, gStart.arena, 0, 0, rule, gStart.enemy0, gStart.enemy1, gStart.partner,
+                                         nullptr);
 
-    // The battler's party and the opponent's, as fresh objects so your own
-    // party is never touched.
+    // Everyone's party (the battler's, the opponent's, a duo partner's) as
+    // fresh objects, so your own party is never touched.
     void* parties = at<void*>(param, kSpParty);
-    void* mine = newParty(gParty, gPartyLen);
-    void* foe = newParty(gFoe, gFoeLen);
-    if (mine == nullptr || foe == nullptr || !setArrayItem(parties, 0, mine) || !setArrayItem(parties, 1, foe))
-        return finish("Couldn't start watching (the parties didn't load).");
+    for (uint32_t i = 0; i < kParties; i++) {
+        if (!gHaveParty[i]) continue;
+        void* party = newParty(gParties[i], gPartyLens[i]);
+        if (party == nullptr || !setArrayItem(parties, i, party))
+            return finish("Couldn't start watching (the parties didn't load).");
+    }
+    // The battler (and partner) by name and look.
+    void* statuses = at<void*>(param, kSpPlayerStatus);
+    dressTrainer(statuses, 0, gStart.trainer[0]);
+    dressTrainer(statuses, 2, gStart.trainer[1]);
 
     // Arena and weather as in their battle.
     void* fs = at<void*>(param, kSpFieldSit);
