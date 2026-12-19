@@ -307,7 +307,7 @@ void sendKind(uint8_t kind, const uint8_t* body, size_t len) {
 void sendFullStart(void* main) {
     auto* sp = static_cast<BATTLE_SETUP_PARAM::Object*>(field<void*>(main, kMainSetupParam));
     if (sp == nullptr) return;
-    uint8_t b[64];
+    uint8_t b[160];
     size_t o = 0;
     uint64_t seed = field<uint64_t>(sp, kSetupRandSeed);
     memcpy(b + o, &seed, 8);
