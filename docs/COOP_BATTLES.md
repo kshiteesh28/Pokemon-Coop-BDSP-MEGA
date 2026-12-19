@@ -123,7 +123,7 @@ Press **B** again to switch to another battle going on, or to stop watching. You
 - The replay clients (`BTL_CLIENT.SubProc_REC_SelectAction` / `SelectPokemon`) wait when they've caught up with the live battle.
 - Afterwards `EncountTools.OnPostBattle` is skipped, so nothing from the watched battle is applied to your game.
 
-Duo battles show the live card only, for now. If the replay can't start, you get the card.
+Duo battles can be watched in full too: the battler's game also sends the partner trainer, the setup rule and the duo partner's party, and your game sets up the same 2v2. The battler (and their partner) appear with their own name and look: your game puts copies of their trainer data (`MyStatus`: name, sex, outfit) into the battle, never changing yours. If the replay can't start, you get the card.
 
 How it works (`src/coop/watch.cpp`): the battler's game reads the battle once per phase, from the same `ServerCommandGenerator` hooks as the duo sync (after the duo's choices are in), and sends a small frame (`WATCH_FRAME` 0x43). The server passes it on to the rest of the room. Move names come from `BattleStr.GetWazaName`, Pokémon names from `PersonalSystem.GetMonsName`, the opponent's name from the battle's trainer data. The end of the battle is read from `MainModule.m_isFinalizeStarted`, and the result from `BATTLE_SETUP_PARAM.result`.
 
