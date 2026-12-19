@@ -587,7 +587,7 @@ void WatchPhase(void* generator, void* insObj, bool turnStart) {
     bool online = IsConnected() && OthersInRoom() > 0;
     if (online && !gB.fullStarted) {
         gB.fullStarted = true;
-        gB.full = !SyncActive();  // duo battles: the live card only, for now
+        gB.full = true;  // solo and duo battles alike
         if (gB.full) sendFullStart(main);
     }
     if (online && gB.full) sendRecord(main);
